@@ -57,7 +57,7 @@
         "releaseType": "release"
       }
     ],
-    "artifactName": "${productName}-Setup-${version}.${ext}",
+    "artifactName": "Church.Media.Studio-Setup-${version}.${ext}",
     "mac": {
       "target": [
         {
