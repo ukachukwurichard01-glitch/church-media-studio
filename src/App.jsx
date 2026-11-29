@@ -3,11 +3,12 @@ import ServicePlanner from "./ServicePlanner.jsx";
 import LiveComposition from "./LiveComposition.jsx";
 import MotionTemplates from "./MotionTemplates.jsx";
 import BibleLanguageSelector from "./BibleLanguageSelector.jsx";
+import RemoteControl from "./RemoteControl.jsx";
 
 const MENU_GROUPS = [
   { label: "WORKSPACE", items: [["Dashboard", "DB"], ["Bible", "BI"], ["Hymns", "HY"], ["Songs", "SO"], ["Presentations", "PR"], ["Service Planner", "SP"]] },
   { label: "PRODUCTION", items: [["Live Composition", "LC"], ["Templates & 3D", "3D"], ["Lower Thirds", "LT"], ["Media Library", "ML"], ["Announcements", "AN"], ["Countdown", "CD"], ["Stage Views", "SV"]] },
-  { label: "BROADCAST & SYSTEM", items: [["Recording Studio", "REC"], ["NDI & OBS", "NDI"], ["Updates", "UP"], ["Settings", "SET"]] }
+  { label: "BROADCAST & SYSTEM", items: [["Recording Studio", "REC"], ["NDI & OBS", "NDI"], ["Updates", "UP"], ["Mobile Remote", "MOB"], ["Settings", "SET"]] }
 ];
 
 const BOOKS = [
@@ -699,6 +700,28 @@ export default function App() {
   }
 
   useEffect(() => {
+    const unsubscribe = window.churchStudio?.onRemoteCommand?.((command) => {
+      if (!command || typeof command !== "object") return;
+      if (command.type === "send_live") sendLive(command.text, command.reference, command.kind || "Remote");
+      else if (command.type === "clear_live") setIsLive(false);
+      else if (command.type === "countdown_start") setCountdownRunning(true);
+      else if (command.type === "countdown_pause") setCountdownRunning(false);
+      else if (command.type === "countdown_reset") resetCountdown();
+      else if (command.type === "navigate" && typeof command.page === "string") setActive(command.page);
+    });
+    return () => { if (typeof unsubscribe === "function") unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    window.churchStudio?.publishRemoteState?.({
+      connected: true,
+      live: isLive ? { text: liveSlide.text, reference: liveSlide.reference, kind: liveSlide.kind } : null,
+      countdown: { minutes: countdownMinutes, seconds: countdownSeconds, running: countdownRunning }
+    });
+  }, [isLive, liveSlide, countdownMinutes, countdownSeconds, countdownRunning]);
+
+
+  useEffect(() => {
     liveMediaImageRef.current = null;
     liveMediaVideoRef.current = null;
     if (!liveSlide.mediaUrl) return;
@@ -1152,6 +1175,8 @@ export default function App() {
           </div>
           <p className="notice">This first countdown version runs inside Church Media Studio. Sending the time updates the local Program monitor; a full-screen countdown output will be added with presentation controls.</p>
         </section>}
+
+        {active === "Mobile Remote" && <RemoteControl />}
 
         {active === "Settings" && <section className="content-panel settings-panel">
           <div className="panel-heading"><div><h2>Studio settings</h2><p>Configure this computer's local Church Media Studio workspace.</p></div><span className="small-label">SAVED ON THIS COMPUTER</span></div>

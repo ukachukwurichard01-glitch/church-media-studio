@@ -17,5 +17,14 @@ contextBridge.exposeInMainWorld("churchStudio", {
     const listener = (_event, message) => callback(message);
     ipcRenderer.on("ndi:status", listener);
     return () => ipcRenderer.removeListener("ndi:status", listener);
+  },
+  startRemoteControl: () => ipcRenderer.invoke("remote:start"),
+  stopRemoteControl: () => ipcRenderer.invoke("remote:stop"),
+  getRemoteControlStatus: () => ipcRenderer.invoke("remote:status"),
+  publishRemoteState: (state) => ipcRenderer.send("remote:publish-state", state),
+  onRemoteCommand: (callback) => {
+    const listener = (_event, command) => callback(command);
+    ipcRenderer.on("remote:command", listener);
+    return () => ipcRenderer.removeListener("remote:command", listener);
   }
 });

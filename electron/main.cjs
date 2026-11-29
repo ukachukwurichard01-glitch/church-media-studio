@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { spawn } = require("child_process");
+const { createRemoteControlServer } = require("./remote-control.cjs");
 
 // Keep Chromium's disk cache in a dedicated, writable Windows user cache folder.
 // This avoids permission/locking problems in the default Electron cache location.
@@ -15,6 +16,33 @@ try {
 } catch (error) {
   console.warn("Could not configure the dedicated Chromium cache folder:", error);
 }
+
+
+let remoteControl = null;
+function getRemoteControl() {
+  if (!remoteControl) {
+    remoteControl = createRemoteControlServer((command) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send("remote:command", command);
+      }
+    });
+  }
+  return remoteControl;
+}
+ipcMain.handle("remote:start", async () => {
+  try { return await getRemoteControl().start(); }
+  catch (error) { return { running: false, error: error?.message || "Could not start remote server." }; }
+});
+ipcMain.handle("remote:stop", async () => {
+  if (!remoteControl) return { running: false, addresses: { tailscale: [], local: [] } };
+  return remoteControl.stop();
+});
+ipcMain.handle("remote:status", () => remoteControl ? remoteControl.getStatus() : {
+  running: false, port: 47831, addresses: { tailscale: [], local: [] }, token: null, remoteReady: false
+});
+ipcMain.on("remote:publish-state", (_event, state) => {
+  if (remoteControl) remoteControl.publish(state);
+});
 
 let ndiProcess = null;
 let ndiReady = false;
@@ -293,7 +321,10 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
-app.on("before-quit", stopNdiProcess);
+app.on("before-quit", () => {
+  stopNdiProcess();
+  if (remoteControl) remoteControl.stop().catch(() => {});
+});
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });

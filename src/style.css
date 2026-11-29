@@ -309,3 +309,10 @@ footer{color:#596273;font-size:8px;letter-spacing:1.3px;text-align:center;paddin
 .program-bible-side.bible-left-preacher-right{left:0;top:0;width:42%;height:100%}
 .program-bible-side.preacher-bottom-bible-top{left:0;top:0;width:100%;height:42%;text-align:center;align-items:center;padding:5px 12px}
 .program-bible-side.preacher-bottom-bible-top span{max-width:95%}
+
+
+.remote-control-panel .settings-section{margin-top:16px}
+.remote-address-row,.remote-token{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:10px 12px;border:1px solid #303746;border-radius:8px;background:#090d14}
+.remote-address-row code,.remote-token code{color:#e7d29b;font-size:11px;overflow-wrap:anywhere}
+.remote-address-row .secondary-btn,.remote-token .secondary-btn{margin:0;white-space:nowrap}
+.remote-help-link{display:inline-flex;align-items:center;padding:9px 12px;border:1px solid #4b5260;border-radius:7px;color:#e7d29b;text-decoration:none;font-size:11px}
