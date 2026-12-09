@@ -225,7 +225,7 @@ export default function App() {
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementBody, setAnnouncementBody] = useState("");
   const [editingAnnouncementId, setEditingAnnouncementId] = useState("");
-  const [liveSlide, setLiveSlide] = useState({ text: "Welcome to Church", reference: "CHURCH MEDIA STUDIO", kind: "Welcome" });
+  const [liveSlide, setLiveSlide] = useState({ text: "Welcome to Church", reference: "PRIMORA", kind: "Welcome" });
   const [isLive, setIsLive] = useState(false);
   const [transitionToken, setTransitionToken] = useState(0);
   const [lowerThirdEnabled, setLowerThirdEnabled] = useState(true);
@@ -968,13 +968,13 @@ export default function App() {
   return (
     <div className={`app ui-${settings.fontSize}`}>
       <aside className="sidebar">
-        <div className="brand"><div className="brand-icon">✦</div><div><strong>CHURCH MEDIA</strong><span>STUDIO PROFESSIONAL</span></div></div>
+        <div className="brand"><div className="brand-icon">✦</div><div><strong>PRIMORA</strong><span>CHURCH MEDIA PLATFORM</span></div></div>
         <div className="sidebar-navigation">{MENU_GROUPS.map(group => <section className="nav-group" key={group.label}><div className="workspace-label">{group.label}</div><nav>{group.items.map(([name, icon]) => <button key={name} className={`nav-item ${active === name ? "selected" : ""}`} onClick={() => setActive(name)}><span className="nav-icon">{icon}</span>{name}{name === "NDI & OBS" && <span className="nav-tag">NDI</span>}</button>)}</nav></section>)}</div>
         <div className="sidebar-bottom"><div className="status-dot"></div><span>LOCAL STUDIO</span><small>Offline-ready workspace</small></div>
       </aside>
 
       <main className="main">
-        <header className="topbar"><div><div className="eyebrow">CHURCH BROADCASTING WORKSPACE</div><h1>{active}</h1></div><div className="top-actions"><span className="creator-topline">{CREATOR_CREDIT}</span><span className="system-status"><i></i> Local workspace</span><div className="avatar">CM</div></div></header>
+        <header className="topbar"><div><div className="eyebrow">PRIMORA · CHURCH MEDIA & PRODUCTION</div><h1>{active}</h1></div><div className="top-actions"><span className="creator-topline">{CREATOR_CREDIT}</span><span className="system-status"><i></i> Local workspace</span><div className="avatar">PR</div></div></header>
 
         {active === "Dashboard" && <>
           <section className="welcome"><div><div className="eyebrow gold">YOUR CHURCH. YOUR MESSAGE. YOUR STUDIO.</div><h2>Everything you need<br/>to present with excellence.</h2><p>Manage scripture, worship, media and live presentation from one professional workspace.</p><button className="primary-btn" onClick={() => setActive("Bible")}>Open Bible workspace →</button></div><div className="welcome-art"><div className="art-ring"></div><div className="art-cross">✝</div><span>WORSHIP · WORD · MEDIA</span></div></section>
@@ -984,7 +984,7 @@ export default function App() {
 
         {active === "Updates" && <section className="content-panel">
           <div className="panel-heading">
-            <div><h2>Church Media Studio Updates</h2><p>Check for new versions, read what's changed, and install updates from the official release channel.</p></div>
+            <div><h2>PRIMORA Updates</h2><p>Check for new versions, read what's changed, and install updates from the official release channel.</p></div>
             <span className="small-label">ONLINE UPDATE CENTRE</span>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:16,marginBottom:22}}>
