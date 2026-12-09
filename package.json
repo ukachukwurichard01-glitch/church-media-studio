@@ -10,8 +10,6 @@
     "dist": "npm run build:ndi && npm run build && electron-builder",
     "start": "electron .",
     "build:ndi": "cmake -S native -B native/build -A x64 && cmake --build native/build --config Release",
-    "predev": "node scripts/prepare-offline-bibles.cjs",
-    "prebuild": "node scripts/prepare-offline-bibles.cjs",
     "bibles:prepare": "node scripts/prepare-offline-bibles.cjs"
   },
   "dependencies": {
