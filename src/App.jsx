@@ -1008,7 +1008,7 @@ export default function App() {
       </aside>
 
       <main className="main">
-        <header className="topbar"><div><div className="eyebrow">PRIMORA · CHURCH MEDIA & PRODUCTION</div><h1>{active}</h1></div><div className="top-actions"><span className="creator-topline">{CREATOR_CREDIT}</span><span className="system-status"><i></i> Local workspace</span><div className="avatar">PR</div></div></header>
+        <header className="topbar"><div><div className="eyebrow">PRIMORA · CHURCH MEDIA & PRODUCTION</div><h1>{active === "Dashboard" ? "Control Room" : active}</h1></div><div className="top-actions"><span className="creator-topline">{CREATOR_CREDIT}</span><span className="system-status"><i></i> Local workspace</span><div className="avatar">PR</div></div></header>
 
         {active === "Dashboard" && <section className={`primora-control-room mode-${operatorMode.toLowerCase()}`}>
           <div className="control-room-heading">
@@ -1023,8 +1023,8 @@ export default function App() {
           <div className="control-toolbar">
             <div className="live-state"><i className={isLive&&!blackout?"on":""}></i>{blackout?"BLACKOUT ACTIVE":isLive?"PROGRAM LIVE":"PROGRAM STANDBY"}</div>
             <div className="toolbar-actions">
-              <button onClick={()=>{setBlackout(true);setControlNotice("Blackout is active. Restore when ready.");}}>■ Blackout</button>
-              <button onClick={()=>{setBlackout(false);setControlNotice("Program output restored.");}}>◉ Restore</button>
+              <button onClick={()=>{setBlackout(true);setControlNotice("Blackout is active. Restore when ready.");}}>■ Blackout preview</button>
+              <button onClick={()=>{setBlackout(false);setControlNotice("Program output restored.");}}>◉ Restore preview</button>
               <button onClick={()=>setIsLive(false)}>Clear output</button>
             </div>
           </div>
@@ -1035,7 +1035,7 @@ export default function App() {
             {workspacePanels.includes("tools")&&<section className="control-panel smart-tools"><div className="control-panel-title"><div><small>04 · INSTANT ADJUSTMENTS</small><h3>Smart Background Lab</h3></div><span className="preview-pill">NON-DESTRUCTIVE</span></div><div className="adjustment-row"><label htmlFor="primora-dim">Background dimming <strong>{backgroundDim}%</strong></label><input id="primora-dim" type="range" min="0" max="90" value={backgroundDim} onChange={e=>setBackgroundDim(Number(e.target.value))}/><p>Preview control for the visual workspace. Original media files are never modified.</p></div><div className="quick-tools"><button onClick={()=>setActive("Live Composition")}>Visual layer editor ↗</button><button onClick={()=>setActive("Templates & 3D")}>Scene builder ↗</button><button onClick={()=>setActive("Stage Views")}>Display manager ↗</button><button onClick={()=>setActive("Recording Studio")}>Recording ↗</button></div></section>}
           </div>
           <div className="workspace-customise"><div><strong>Workspace layout</strong><span>Choose which panels stay visible. Your layout is saved on this computer.</span></div><div className="panel-toggles">{[["live","Live"],["next","Next"],["queue","Quick launch"],["tools","Background Lab"]].map(([key,label])=><button key={key} className={workspacePanels.includes(key)?"selected":""} onClick={()=>toggleWorkspacePanel(key)}>{workspacePanels.includes(key)?"✓ ":"＋ "}{label}</button>)}</div></div>
-          {controlNotice&&<div className="control-notice" role="status">{controlNotice}<button onClick={()=>setControlNotice("")}>Dismiss</button></div>}
+          <div className="control-notice" role="note">Blackout and restore are currently local Control Room preview states only; projector and NDI output integration is a later safety-tested step.</div>}{controlNotice&&<div className="control-notice" role="status">{controlNotice}<button onClick={()=>setControlNotice("")}>Dismiss</button></div>}
           <div className="control-room-footer"><span>PRIMORA CONTROL ROOM</span><span>LOCAL-FIRST · OPERATOR-CENTRED · LIVE-SAFE</span></div>
         </section>}
 
