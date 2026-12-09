@@ -3,6 +3,10 @@ const path = require("path");
 const fs = require("fs");
 const zlib = require("zlib");
 const { spawn } = require("child_process");
+const http = require("http");
+const os = require("os");
+const crypto = require("crypto");
+const QRCode = require("qrcode");
 
 // Keep Chromium's disk cache in a dedicated, writable Windows user cache folder.
 // This avoids permission/locking problems in the default Electron cache location.
@@ -398,6 +402,86 @@ ipcMain.handle("plugins:remove",async(_event,pluginId)=>{
   return {ok:true,plugins:await listInstalledPlugins()};
 });
 
+
+// PRIMORA phone remote: local-network only, random per-session pairing token, no cloud relay.
+let remoteServer = null;
+let remoteSession = null;
+const REMOTE_PAGES = new Set(["Dashboard","Bible","Hymns","Songs","Presentations","Countdown","NDI & OBS","Live Composition","Service Planner"]);
+const REMOTE_COMMANDS = new Set(["show-welcome","blackout","restore","next-verse","previous-verse","next-section","previous-section","navigate"]);
+function findLanIPv4() {
+  const interfaces = os.networkInterfaces();
+  const addresses = Object.values(interfaces).flat().filter(item => item && item.family === "IPv4" && !item.internal);
+  const preferred = addresses.find(item => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(item.address));
+  return (preferred || addresses[0])?.address || "";
+}
+function tokenMatches(candidate, expected) {
+  if (typeof candidate !== "string" || typeof expected !== "string") return false;
+  const left = Buffer.from(candidate), right = Buffer.from(expected);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+function remoteHtml(token) {
+  return [
+    "<!doctype html><html lang='en'><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#0b0d13'><title>PRIMORA Remote</title><style>",
+    "*{box-sizing:border-box}body{margin:0;padding:20px;background:#090c13;color:#f5f1e8;font:16px system-ui;max-width:620px;margin:auto}",
+    "header{padding:16px 4px 22px;border-bottom:1px solid #33313a}small{color:#d8b76e;letter-spacing:2px}h1{font-size:27px;margin:8px 0}p{color:#aab2c0;line-height:1.5}",
+    ".grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}button{border:1px solid #45404a;border-radius:12px;background:#171b25;color:#f5f1e8;padding:17px 10px;font-size:15px;font-weight:650;min-height:66px}",
+    "button:active{background:#41341e;border-color:#d8b76e}.gold{background:#d8b76e;color:#17130b;border:0}.danger{border-color:#8e4848;color:#ffbcbc}.wide{grid-column:1/-1}",
+    ".status{padding:12px;border:1px solid #343b49;border-radius:9px;color:#aeb8c7;font-size:13px;margin-top:14px}.group{color:#d8b76e;font-size:11px;letter-spacing:1.5px;margin:22px 0 8px}footer{font-size:11px;color:#7e8795;text-align:center;padding:24px 0}",
+    "</style></head><body><header><small>PRIMORA · PHONE REMOTE</small><h1>Service Control</h1><p>Connected to your local PRIMORA computer. Keep both devices on the same Wi-Fi network.</p></header>",
+    "<div class='group'>LIVE OUTPUT</div><div class='grid'><button class='gold wide' onclick=\"send('show-welcome')\">Show Welcome</button><button class='danger' onclick=\"send('blackout')\">Blackout</button><button onclick=\"send('restore')\">Restore Output</button></div>",
+    "<div class='group'>SCRIPTURE & WORSHIP</div><div class='grid'><button onclick=\"send('previous-verse')\">← Previous Verse</button><button onclick=\"send('next-verse')\">Next Verse →</button><button onclick=\"send('previous-section')\">← Previous Song Section</button><button onclick=\"send('next-section')\">Next Song Section →</button></div>",
+    "<div class='group'>OPEN WORKSPACE</div><div class='grid'><button onclick=\"send('navigate','Bible')\">Bible</button><button onclick=\"send('navigate','Hymns')\">Hymns</button><button onclick=\"send('navigate','Songs')\">Songs</button><button onclick=\"send('navigate','Presentations')\">Presentations</button><button onclick=\"send('navigate','Countdown')\">Countdown</button><button onclick=\"send('navigate','NDI & OBS')\">NDI & OBS</button><button class='wide' onclick=\"send('navigate','Live Composition')\">Live Camera & Composition</button></div>",
+    "<div id='status' class='status'>Ready. Choose a control.</div><footer>PRIMORA Remote · Local network session · Pairing token protected</footer>",
+    "<script>const token='", token, "';async function send(command,page){const s=document.getElementById('status');s.textContent='Sending command…';try{const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,command,page})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Command rejected');s.textContent='✓ '+(d.message||'Command sent to PRIMORA');}catch(e){s.textContent='Connection error: '+e.message;}}</script></body></html>"
+  ].join("");
+}
+async function startRemoteServer() {
+  if (remoteServer && remoteSession) return { ok:true, ...remoteSession };
+  const ip = findLanIPv4();
+  if (!ip) return { ok:false, error:"No active LAN IPv4 address was found. Connect this PC to the same Wi-Fi network as your phone." };
+  const token = crypto.randomBytes(32).toString("hex");
+  const server = http.createServer((req,res) => {
+    const requestUrl = new URL(req.url, "http://127.0.0.1");
+    res.setHeader("Cache-Control","no-store");
+    if (req.method === "GET" && requestUrl.pathname === "/remote") {
+      if (!tokenMatches(requestUrl.searchParams.get("token"),token)) { res.writeHead(403); res.end("Pairing token required."); return; }
+      res.writeHead(200,{"Content-Type":"text/html; charset=utf-8","X-Content-Type-Options":"nosniff"});
+      res.end(remoteHtml(token)); return;
+    }
+    if (req.method === "POST" && requestUrl.pathname === "/api/control") {
+      let raw="", tooLarge=false;
+      req.on("data",chunk=>{raw+=chunk;if(raw.length>8192){tooLarge=true;req.destroy();}});
+      req.on("end",()=>{
+        if(tooLarge)return;
+        try {
+          const body=JSON.parse(raw||"{}");
+          if(!tokenMatches(body.token,token)){res.writeHead(403,{"Content-Type":"application/json"});res.end(JSON.stringify({ok:false,error:"Pairing token is invalid."}));return;}
+          if(!REMOTE_COMMANDS.has(body.command)){res.writeHead(400,{"Content-Type":"application/json"});res.end(JSON.stringify({ok:false,error:"Unsupported remote command."}));return;}
+          if(body.command==="navigate"&&!REMOTE_PAGES.has(body.page)){res.writeHead(400,{"Content-Type":"application/json"});res.end(JSON.stringify({ok:false,error:"Workspace is not available to the remote."}));return;}
+          const message={command:body.command,page:body.page};
+          for(const win of BrowserWindow.getAllWindows()){if(!win.isDestroyed())win.webContents.send("remote:command",message);}
+          res.writeHead(200,{"Content-Type":"application/json"});res.end(JSON.stringify({ok:true,message:"Command sent."}));
+        } catch {res.writeHead(400,{"Content-Type":"application/json"});res.end(JSON.stringify({ok:false,error:"Invalid command request."}));}
+      }); return;
+    }
+    res.writeHead(404,{"Content-Type":"text/plain"});res.end("Not found.");
+  });
+  await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"0.0.0.0",resolve);});
+  const port=server.address().port;
+  const url="http://"+ip+":"+port+"/remote?token="+token;
+  const qrDataUrl=await QRCode.toDataURL(url,{width:300,margin:2,errorCorrectionLevel:"M"});
+  remoteServer=server; remoteSession={url,qrDataUrl,ip,port};
+  return {ok:true,...remoteSession};
+}
+function stopRemoteServer() {
+  if(remoteServer){try{remoteServer.close();}catch(_){}}
+  remoteServer=null;remoteSession=null;
+  return {ok:true};
+}
+ipcMain.handle("remote:start",startRemoteServer);
+ipcMain.handle("remote:stop",()=>stopRemoteServer());
+ipcMain.handle("remote:status",()=>({ok:true,active:!!remoteServer,session:remoteSession}));
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1500, height: 950, minWidth: 1100, minHeight: 700,
@@ -421,7 +505,7 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
-app.on("before-quit", stopNdiProcess);
+app.on("before-quit", () => { stopNdiProcess(); stopRemoteServer(); });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
