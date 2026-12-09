@@ -1,0 +1,25 @@
+name: Verify PRIMORA Plugin System
+
+on:
+  pull_request:
+    branches: [primora-offline-bibles-100]
+
+jobs:
+  verify-plugin-system:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check Electron main process syntax
+        run: node --check electron/main.cjs
+      - name: Check Electron preload syntax
+        run: node --check electron/preload.cjs
+      - name: Build renderer without triggering Bible downloads
+        run: npx vite build

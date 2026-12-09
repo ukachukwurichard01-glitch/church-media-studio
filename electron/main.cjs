@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const zlib = require("zlib");
 const { spawn } = require("child_process");
 
 // Keep Chromium's disk cache in a dedicated, writable Windows user cache folder.
@@ -235,6 +236,20 @@ try {
 } catch (error) {
   console.error("PRIMORA updater could not load:", error);
 }
+
+ipcMain.handle("bible:read", async (_event, fileName) => {
+  if (typeof fileName !== "string" || !/^[a-z0-9_-]+\.txt$/i.test(fileName)) {
+    throw new Error("Invalid bundled Bible filename.");
+  }
+  const baseDir = app.isPackaged
+    ? path.join(app.getAppPath(), "dist", "bibles")
+    : path.join(__dirname, "..", "public", "bibles");
+  const packedPath = path.resolve(baseDir, fileName + ".gz");
+  const safeRoot = path.resolve(baseDir) + path.sep;
+  if (!packedPath.startsWith(safeRoot)) throw new Error("Invalid Bible file path.");
+  const compressed = await fs.promises.readFile(packedPath);
+  return zlib.gunzipSync(compressed).toString("utf8");
+});
 
 ipcMain.handle("app:info", () => ({
   name: "PRIMORA",
