@@ -1,6 +1,6 @@
 {
   "name": "primora",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": true,
   "description": "PRIMORA — an offline-first church presentation, worship, media and broadcast platform",
   "main": "electron/main.cjs",
@@ -9,7 +9,9 @@
     "build": "vite build",
     "dist": "npm run build:ndi && npm run build && electron-builder",
     "start": "electron .",
-    "build:ndi": "cmake -S native -B native/build -A x64 && cmake --build native/build --config Release"
+    "build:ndi": "cmake -S native -B native/build -A x64 && cmake --build native/build --config Release",
+    "predev": "node scripts/prepare-offline-bibles.cjs",
+    "prebuild": "node scripts/prepare-offline-bibles.cjs"
   },
   "dependencies": {
     "react": "*",
