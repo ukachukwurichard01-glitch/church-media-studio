@@ -2,6 +2,14 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("churchStudio", {
   getAppInfo: () => ipcRenderer.invoke("app:info"),
+  startRemote: () => ipcRenderer.invoke("remote:start"),
+  stopRemote: () => ipcRenderer.invoke("remote:stop"),
+  getRemoteStatus: () => ipcRenderer.invoke("remote:status"),
+  onRemoteCommand: (callback) => {
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on("remote:command", listener);
+    return () => ipcRenderer.removeListener("remote:command", listener);
+  },
   listPlugins: () => ipcRenderer.invoke("plugins:list"),
   installPlugin: () => ipcRenderer.invoke("plugins:install"),
   setPluginEnabled: (pluginId, enabled) => ipcRenderer.invoke("plugins:set-enabled", pluginId, enabled),
