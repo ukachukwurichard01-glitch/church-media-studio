@@ -219,7 +219,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
       if (!response.ok) throw new Error("The repository file could not be downloaded (HTTP " + response.status + ").");
       const text = await response.text();
       const lineCount = text.replace(/\r/g, "").split("\n").filter((line, index, all) => !(index === all.length - 1 && line === "")).length;
-      if (lineCount < 1000) throw new Error("The repository file appears incomplete, so it was not saved.");
+      const expectedLines = bibleVref.trimEnd().split(/\r?\n/).length;\n      if (lineCount !== expectedLines) throw new Error("This repository file does not match PRIMORA’s verse-reference index, so it was not saved.");
       const record = {
         key: selectedTranslation.id,
         translationId: selectedTranslation.translationId,
