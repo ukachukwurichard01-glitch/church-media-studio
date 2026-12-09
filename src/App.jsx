@@ -3,11 +3,12 @@ import ServicePlanner from "./ServicePlanner.jsx";
 import LiveComposition from "./LiveComposition.jsx";
 import MotionTemplates from "./MotionTemplates.jsx";
 import BibleLanguageSelector from "./BibleLanguageSelector.jsx";
+import PluginManager from "./PluginManager.jsx";
 
 const MENU_GROUPS = [
   { label: "WORKSPACE", items: [["Dashboard", "DB"], ["Bible", "BI"], ["Hymns", "HY"], ["Songs", "SO"], ["Presentations", "PR"], ["Service Planner", "SP"]] },
   { label: "PRODUCTION", items: [["Live Composition", "LC"], ["Templates & 3D", "3D"], ["Lower Thirds", "LT"], ["Media Library", "ML"], ["Announcements", "AN"], ["Countdown", "CD"], ["Stage Views", "SV"]] },
-  { label: "BROADCAST & SYSTEM", items: [["Recording Studio", "REC"], ["NDI & OBS", "NDI"], ["Updates", "UP"], ["Settings", "SET"]] }
+  { label: "BROADCAST & SYSTEM", items: [["Recording Studio", "REC"], ["NDI & OBS", "NDI"], ["Updates", "UP"], ["Plugins", "PLG"], ["Settings", "SET"]] }
 ];
 
 const BOOKS = [
@@ -201,7 +202,7 @@ export default function App() {
     ["Presentations","Create and control slides"],["Live Composition","Edit live visual composition"],["Templates & 3D","Build visual scenes"],
     ["Lower Thirds","Edit speaker graphics"],["Media Library","Browse images, video and audio"],["Announcements","Prepare church notices"],
     ["Countdown","Control service countdown"],["Stage Views","Manage confidence displays"],["Recording Studio","Manage recordings"],["NDI & OBS","Broadcast controls"],
-    ["Service Planner","Build the service order"],["Updates","Application updates"],["Settings","Preferences and system settings"]
+    ["Service Planner","Build the service order"],["Updates","Application updates"],["Plugins","Install and manage offline extensions"],["Settings","Preferences and system settings"]
   ];
   const filteredWorkspaceCommands = workspaceCommands.filter(([name,description]) => (name+" "+description).toLowerCase().includes(commandQuery.toLowerCase()));
   function runWorkspaceCommand(name) {
@@ -1038,6 +1039,8 @@ export default function App() {
           <div className="control-notice" role="note">Blackout and restore are currently local Control Room preview states only; projector and NDI output integration is a later safety-tested step.</div>{controlNotice&&<div className="control-notice" role="status">{controlNotice}<button onClick={()=>setControlNotice("")}>Dismiss</button></div>}
           <div className="control-room-footer"><span>PRIMORA CONTROL ROOM</span><span>LOCAL-FIRST · OPERATOR-CENTRED · LIVE-SAFE</span></div>
         </section>}
+
+        {active === "Plugins" && <PluginManager onRunAction={action => { if (action?.type === "open-page") setActive(action.page); }} />}
 
         {active === "Updates" && <section className="content-panel">
           <div className="panel-heading">
