@@ -141,6 +141,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
     if (!translation) return () => { active = false; };
 
     const load = async () => {
+      let hasOfflineCopy = false;
       setBusy(true);
       setError("");
       try {
@@ -152,6 +153,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
             onVerses(offlineVerses);
             onName(translation.name || translation.englishName || translationId);
             setSavedOffline(true);
+            hasOfflineCopy = true;
             setStatus("Offline Bible pack · " + offlineVerses.length + " verses");
             if (!navigator.onLine) return;
           } else if (!navigator.onLine) {
@@ -165,6 +167,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
           onVerses(cached.verses);
           onName(translation.name || translation.englishName || translationId);
           setSavedOffline(true);
+          hasOfflineCopy = true;
           setStatus("Offline chapter ready · " + cached.verses.length + " verses");
           if (!navigator.onLine) return;
         }
@@ -191,7 +194,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
         if (!active) return;
         setError(e.message || "Translation could not be loaded.");
         setStatus("Translation unavailable");
-        if (!savedOffline) onVerses(null);
+        if (!hasOfflineCopy) onVerses(null);
       } finally {
         if (active) setBusy(false);
       }
