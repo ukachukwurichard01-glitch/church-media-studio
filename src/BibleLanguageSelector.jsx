@@ -271,7 +271,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
 
   return <div className="bible-language-tools">
     <div className="bible-language-row">
-      <label>Bible language · {languages.length} languages
+      <label>Bible language / dialect · {languages.length} entries
         <select value={language} onChange={e => changeLanguage(e.target.value)}>
           {languages.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
@@ -296,7 +296,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
     </div>}
 
     <div className="bible-language-status">
-      <span>Repository catalogue · {bibleCatalog.languageCount} languages · {bibleCatalog.translationCount} translations</span>
+      <span>Repository catalogue · {bibleCatalog.languageCount} language codes · {bibleCatalog.translationCount} translations</span>
       <span>{status}</span>
       {savedOffline && <strong>Offline ready</strong>}
     </div>
