@@ -7,3 +7,7 @@ native/build/
 .env.*
 !.env.example
 .netlify/
+
+# Generated, compressed offline Bible assets (created by predev/prebuild)
+public/bibles/*.txt.gz
+public/bibles/ATTRIBUTION.md
