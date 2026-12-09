@@ -187,6 +187,40 @@ function MediaAssetPreview({ item }) {
 
 export default function App() {
   const [active, setActive] = useState("Dashboard");
+  const [operatorMode, setOperatorMode] = useState(() => localStorage.getItem("primora-operator-mode") || "Professional");
+  const [commandQuery, setCommandQuery] = useState("");
+  const [workspacePanels, setWorkspacePanels] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("primora-workspace-panels") || '["live","next","queue","tools"]'); }
+    catch { return ["live","next","queue","tools"]; }
+  });
+  const [backgroundDim, setBackgroundDim] = useState(58);
+  const [controlNotice, setControlNotice] = useState("");
+  const [blackout, setBlackout] = useState(false);
+  const workspaceCommands = [
+    ["Control Room","Open the unified operator workspace"],["Bible","Search and present Scripture"],["Hymns","Browse hymn library"],["Songs","Browse worship songs"],
+    ["Presentations","Create and control slides"],["Live Composition","Edit live visual composition"],["Templates & 3D","Build visual scenes"],
+    ["Lower Thirds","Edit speaker graphics"],["Media Library","Browse images, video and audio"],["Announcements","Prepare church notices"],
+    ["Countdown","Control service countdown"],["Stage Views","Manage confidence displays"],["Recording Studio","Manage recordings"],["NDI & OBS","Broadcast controls"],
+    ["Service Planner","Build the service order"],["Updates","Application updates"],["Settings","Preferences and system settings"]
+  ];
+  const filteredWorkspaceCommands = workspaceCommands.filter(([name,description]) => (name+" "+description).toLowerCase().includes(commandQuery.toLowerCase()));
+  function runWorkspaceCommand(name) {
+    if (name === "Control Room" || name === "Dashboard") setActive("Dashboard");
+    else setActive(name);
+    setCommandQuery("");
+  }
+  function toggleWorkspacePanel(panel) {
+    setWorkspacePanels(current => {
+      const next = current.includes(panel) ? current.filter(item => item !== panel) : [...current, panel];
+      localStorage.setItem("primora-workspace-panels", JSON.stringify(next));
+      return next;
+    });
+  }
+  function changeOperatorMode(mode) {
+    setOperatorMode(mode);
+    localStorage.setItem("primora-operator-mode", mode);
+  }
+
   const [appVersion, setAppVersion] = useState("Loading…");
   const [updateStatus, setUpdateStatus] = useState("Not checked yet");
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -230,7 +264,7 @@ export default function App() {
   const [transitionToken, setTransitionToken] = useState(0);
   const [lowerThirdEnabled, setLowerThirdEnabled] = useState(true);
   const [lowerThirdMode, setLowerThirdMode] = useState("automatic");
-  const [lowerThirdName, setLowerThirdName] = useState("CHURCH MEDIA STUDIO");
+  const [lowerThirdName, setLowerThirdName] = useState("PRIMORA");
   const [lowerThirdTitle, setLowerThirdTitle] = useState("LIVE WORSHIP SERVICE");
   const [lowerThirdStyle, setLowerThirdStyle] = useState("gold");
   const [preacherVideoUrl, setPreacherVideoUrl] = useState("");
@@ -976,11 +1010,34 @@ export default function App() {
       <main className="main">
         <header className="topbar"><div><div className="eyebrow">PRIMORA · CHURCH MEDIA & PRODUCTION</div><h1>{active}</h1></div><div className="top-actions"><span className="creator-topline">{CREATOR_CREDIT}</span><span className="system-status"><i></i> Local workspace</span><div className="avatar">PR</div></div></header>
 
-        {active === "Dashboard" && <>
-          <section className="welcome"><div><div className="eyebrow gold">YOUR CHURCH. YOUR MESSAGE. YOUR STUDIO.</div><h2>Everything you need<br/>to present with excellence.</h2><p>Manage scripture, worship, media and live presentation from one professional workspace.</p><button className="primary-btn" onClick={() => setActive("Bible")}>Open Bible workspace →</button></div><div className="welcome-art"><div className="art-ring"></div><div className="art-cross">✝</div><span>WORSHIP · WORD · MEDIA</span></div></section>
-          <div className="section-heading"><div><h3>Studio workspace</h3><p>Choose a tool to get started</p></div><span className="small-label">11 MODULES</span></div>
-          <section className="module-grid">{[["▤","Bible","Search all 66 books of the KJV"],["♫","Hymns","Find and present numbered hymns"],["♪","Songs","Manage contemporary worship songs"],["▣","Presentations","Build and control service slides"],["◷","Announcements","Create and display church notices"],["▧","Media Library","Organise images, video and audio"],["◴","Countdown","Prepare a service countdown"],["◎","NDI & OBS","Broadcast the live program to OBS"],["↻","Updates","Check for new versions and improvements"]].map(([icon,name,desc])=><button className="module-card" key={name} onClick={()=>setActive(name)}><span className="module-icon">{icon}</span><strong>{name}</strong><p>{desc}</p><span className="card-arrow">→</span></button>)}</section>
-        </>}
+        {active === "Dashboard" && <section className={`primora-control-room mode-${operatorMode.toLowerCase()}`}>
+          <div className="control-room-heading">
+            <div><div className="eyebrow gold">PRIMORA · UNIFIED PRODUCTION ENVIRONMENT</div><h2>Control Room</h2><p>Your entire service operation, connected in one workspace.</p></div>
+            <div className="mode-switch" aria-label="Operator mode">{["Simple","Professional","Studio"].map(mode=><button key={mode} className={operatorMode===mode?"active":""} onClick={()=>changeOperatorMode(mode)}>{mode}</button>)}</div>
+          </div>
+          <div className="command-universe">
+            <span>⌕</span><input value={commandQuery} onChange={e=>setCommandQuery(e.target.value)} placeholder="Command Universe — find a tool, Bible passage, song or action…" onKeyDown={e=>{if(e.key==="Enter"&&filteredWorkspaceCommands[0])runWorkspaceCommand(filteredWorkspaceCommands[0][0]);}}/>
+            {commandQuery && <div className="command-results">{filteredWorkspaceCommands.slice(0,8).map(([name,description])=><button key={name} onClick={()=>runWorkspaceCommand(name)}><strong>{name}</strong><small>{description}</small><span>↵</span></button>)}{filteredWorkspaceCommands.length===0&&<p>No matching workspace. Try another search.</p>}</div>}
+            <kbd>ENTER</kbd>
+          </div>
+          <div className="control-toolbar">
+            <div className="live-state"><i className={isLive&&!blackout?"on":""}></i>{blackout?"BLACKOUT ACTIVE":isLive?"PROGRAM LIVE":"PROGRAM STANDBY"}</div>
+            <div className="toolbar-actions">
+              <button onClick={()=>{setBlackout(true);setControlNotice("Blackout is active. Restore when ready.");}}>■ Blackout</button>
+              <button onClick={()=>{setBlackout(false);setControlNotice("Program output restored.");}}>◉ Restore</button>
+              <button onClick={()=>setIsLive(false)}>Clear output</button>
+            </div>
+          </div>
+          <div className="control-grid">
+            {workspacePanels.includes("live")&&<section className="control-panel live-panel"><div className="control-panel-title"><div><small>01 · PROGRAM OUTPUT</small><h3>Live</h3></div><span className={isLive&&!blackout?"live-pill":"standby-pill"}>{blackout?"BLACKOUT":isLive?"ON AIR":"STANDBY"}</span></div><div className="control-monitor">{blackout?<strong>BLACK SCREEN</strong>:<><small>{liveSlide.reference||"PRIMORA"}</small><strong>{liveSlide.text||"Welcome to Church"}</strong></>}</div><div className="panel-foot"><span>{liveSlide.kind||"Welcome"} · Current output</span><button onClick={()=>setActive("Presentations")}>Edit content ↗</button></div></section>}
+            {workspacePanels.includes("next")&&<section className="control-panel"><div className="control-panel-title"><div><small>02 · PREVIEW ONLY</small><h3>Next item</h3></div><span className="preview-pill">PREVIEW</span></div><div className="control-monitor next-monitor"><small>READY TO PREPARE</small><strong>{presentations[0]?.name||"Choose your next item"}</strong><span>{presentations.length} saved presentation(s) · {songs.length+watchmanHymns.length} worship items</span></div><div className="panel-foot"><span>Preview does not change Live</span><button onClick={()=>setActive("Service Planner")}>Open queue ↗</button></div></section>}
+            {workspacePanels.includes("queue")&&<section className="control-panel queue-panel"><div className="control-panel-title"><div><small>03 · SERVICE FLOW</small><h3>Quick launch</h3></div><span className="preview-pill">WORKSPACE</span></div><div className="quick-launch-grid">{[["Bible","▤"],["Hymns","♫"],["Songs","♪"],["Presentations","▣"],["Media Library","▧"],["Announcements","◷"],["Countdown","◴"],["NDI & OBS","◎"]].map(([name,icon])=><button key={name} onClick={()=>setActive(name)}><b>{icon}</b>{name}</button>)}</div></section>}
+            {workspacePanels.includes("tools")&&<section className="control-panel smart-tools"><div className="control-panel-title"><div><small>04 · INSTANT ADJUSTMENTS</small><h3>Smart Background Lab</h3></div><span className="preview-pill">NON-DESTRUCTIVE</span></div><div className="adjustment-row"><label htmlFor="primora-dim">Background dimming <strong>{backgroundDim}%</strong></label><input id="primora-dim" type="range" min="0" max="90" value={backgroundDim} onChange={e=>setBackgroundDim(Number(e.target.value))}/><p>Preview control for the visual workspace. Original media files are never modified.</p></div><div className="quick-tools"><button onClick={()=>setActive("Live Composition")}>Visual layer editor ↗</button><button onClick={()=>setActive("Templates & 3D")}>Scene builder ↗</button><button onClick={()=>setActive("Stage Views")}>Display manager ↗</button><button onClick={()=>setActive("Recording Studio")}>Recording ↗</button></div></section>}
+          </div>
+          <div className="workspace-customise"><div><strong>Workspace layout</strong><span>Choose which panels stay visible. Your layout is saved on this computer.</span></div><div className="panel-toggles">{[["live","Live"],["next","Next"],["queue","Quick launch"],["tools","Background Lab"]].map(([key,label])=><button key={key} className={workspacePanels.includes(key)?"selected":""} onClick={()=>toggleWorkspacePanel(key)}>{workspacePanels.includes(key)?"✓ ":"＋ "}{label}</button>)}</div></div>
+          {controlNotice&&<div className="control-notice" role="status">{controlNotice}<button onClick={()=>setControlNotice("")}>Dismiss</button></div>}
+          <div className="control-room-footer"><span>PRIMORA CONTROL ROOM</span><span>LOCAL-FIRST · OPERATOR-CENTRED · LIVE-SAFE</span></div>
+        </section>}
 
         {active === "Updates" && <section className="content-panel">
           <div className="panel-heading">
@@ -1226,7 +1283,7 @@ export default function App() {
   height:compositionLayout==="preacher-bottom-bible-top"?"58%":"100%",
   right:"auto",bottom:"auto"
 }}/>{isLive && liveSlide.kind === "Preacher Video" && compositionBible && compositionLayout !== "preacher-full" && <div className={"program-bible-side "+compositionLayout}><small>{compositionBible.reference}</small><span>{compositionBible.text}</span></div>}<span key={transitionToken} className={"program-content motion-" + animationStyle} style={{fontFamily:settings.fontFamily||"Georgia",fontSize:`${Math.max(12,(settings.scriptureFontSize||42)*0.34)}px`,animationDuration:animationDuration + "ms",display:isLive && liveSlide.kind === "Preacher Video" ? "none" : "block"}}>{isLive?liveSlide.text:"No live slide"}</span><small>{isLive?liveSlide.reference:"WAITING FOR OUTPUT"}</small>{isLive && lowerThirdEnabled && !["Bible","Song","Hymn"].includes(liveSlide.kind) && <div className={"program-lower-third lt-" + lowerThirdStyle}><strong>{lowerThirdMode === "automatic" ? (liveSlide.kind === "Preacher Video" ? liveSlide.text : liveSlide.reference) : lowerThirdName}</strong><span>{lowerThirdMode === "automatic" ? (liveSlide.kind === "Preacher Video" ? liveSlide.reference : liveSlide.text) : lowerThirdTitle}</span></div>}</div></div></div><div className="output-actions"><button className="secondary-btn" onClick={()=>setIsLive(false)}>Clear live screen</button><span>{isLive?liveSlide.kind+" is on the local program monitor":"Ready for presentation"}</span></div></section>}
-      <footer>CHURCH MEDIA STUDIO <span>•</span> PROFESSIONAL EDITION <span>•</span> VERSION 1.5.0 <span>•</span> {CREATOR_CREDIT}</footer>
+      <footer>PRIMORA <span>•</span> PROFESSIONAL EDITION <span>•</span> VERSION 1.5.0 <span>•</span> {CREATOR_CREDIT}</footer>
       </main>
     </div>
   );
