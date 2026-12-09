@@ -29,3 +29,6 @@ Windows Firewall may ask whether to allow PRIMORA to communicate on a private ne
 Install the DroidCam phone app and the matching Windows client/virtual-camera driver from its publisher. Connect both devices using the same Wi-Fi or USB, start the Windows client, then open **Live Composition** in PRIMORA and refresh the camera list. Select the DroidCam virtual camera as the video input.
 
 PRIMORA uses the camera device exposed by Windows. The DroidCam app, drivers, and any third-party licence are not bundled with PRIMORA.
+
+
+The remote-control feature is available from the PRIMORA sidebar under **Remote Control**. The optional camera device is selected in **Live Composition**.
