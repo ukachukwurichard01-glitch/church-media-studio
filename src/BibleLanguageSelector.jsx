@@ -313,7 +313,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
 
     <div className="bible-language-status">
       <span>Local Bible storage: {(storageInfo.bytes / 1048576).toFixed(2)} MB{storageInfo.quota ? " · estimated device quota " + (storageInfo.quota / 1073741824).toFixed(1) + " GB" : ""}</span>
-      <span>Verse reference index: {bibleVref.split("\n").length.toLocaleString()} lines</span>
+      <span>Verse reference index: {bibleVref.trimEnd().split(/\r?\n/).length.toLocaleString()} references</span>
     </div>
 
     {packs.length > 0 && <div className="bible-offline-packs">
