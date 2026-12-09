@@ -219,7 +219,8 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
       if (!response.ok) throw new Error("The repository file could not be downloaded (HTTP " + response.status + ").");
       const text = await response.text();
       const lineCount = text.replace(/\r/g, "").split("\n").filter((line, index, all) => !(index === all.length - 1 && line === "")).length;
-      const expectedLines = bibleVref.trimEnd().split(/\r?\n/).length;\n      if (lineCount !== expectedLines) throw new Error("This repository file does not match PRIMORA’s verse-reference index, so it was not saved.");
+      const expectedLines = bibleVref.trimEnd().split(/\r?\n/).length;
+      if (lineCount !== expectedLines) throw new Error("This repository file does not match PRIMORA’s verse-reference index, so it was not saved.");
       const record = {
         key: selectedTranslation.id,
         translationId: selectedTranslation.translationId,
@@ -236,16 +237,17 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
         text
       };
       await saveRecord(record);
+      await refreshPacks();
       const verses = getChapterFromText(text, book, chapter, referenceIndex);
-      if (!verses.length) {
-        onVerses(null);
-        throw new Error("The downloaded edition does not contain " + book + " " + chapter + ". Its available books are shown in the translation details.");
-      }
-      onVerses(verses);
       onName(selectedTranslation.title);
       setSavedOffline(true);
+      if (!verses.length) {
+        onVerses(null);
+        setStatus("Downloaded and saved offline · this edition does not contain " + book + " " + chapter + ". Choose a book included in this translation.");
+        return;
+      }
+      onVerses(verses);
       setStatus("Downloaded successfully · " + lineCount.toLocaleString() + " verse-reference rows · ready for offline use.");
-      await refreshPacks();
     } catch (e) {
       setError(e.message || "Could not download this Bible translation.");
       setStatus("Translation download did not complete.");
