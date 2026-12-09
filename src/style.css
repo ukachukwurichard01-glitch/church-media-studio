@@ -357,3 +357,10 @@ footer{color:#596273;font-size:8px;letter-spacing:1.3px;text-align:center;paddin
 .bible-language-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .bible-language-actions .hint{font-size:9px;color:#8290a2}
 @media(max-width:680px){.bible-language-row{grid-template-columns:1fr}}
+
+
+.bible-offline-packs{display:flex;flex-direction:column;gap:9px;margin-top:14px;padding:12px;border:1px solid rgba(212,175,55,.24);border-radius:12px;background:rgba(0,0,0,.16)}
+.bible-offline-packs>strong{color:var(--gold,#d4af37);font-size:12px}
+.bible-offline-pack{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-size:12px}
+.bible-offline-pack .secondary-btn{flex:0 0 auto}
+.bible-language-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
