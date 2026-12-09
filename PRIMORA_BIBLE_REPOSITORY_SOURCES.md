@@ -14,7 +14,7 @@ PRIMORA's Bible language selector no longer uses the HelloAO Bible API.
 
 ## Current bundled catalogue
 
-The generated catalogue in `src/data/bible-catalog.json` currently contains 1,068 downloadable, redistributable translation entries and 891 distinct display-language labels. It includes Nigerian language resources such as Hausa, Igbo, Yoruba, Amo, Ika, Ikwere, Busa, Bokobaru and others. The exact available book coverage differs by translation; the selector displays its Old Testament and New Testament book counts.
+The generated catalogue in `src/data/bible-catalog.json` currently contains 1,068 downloadable, redistributable translation entries, 871 distinct ISO language codes and 891 display-language labels (including separate dialect labels). It includes Nigerian language resources such as Hausa, Igbo, Yoruba, Amo, Ika, Ikwere, Busa, Bokobaru and others. The exact available book coverage differs by translation; the selector displays its Old Testament and New Testament book counts.
 
 Only source entries marked both `Redistributable=True` and `downloadable=True` are included. Entries marked non-redistributable, including the current Nigerian Pidgin entry, are excluded. Translation-specific copyright and licence metadata is retained in the catalogue.
 
