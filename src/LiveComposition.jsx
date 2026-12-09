@@ -22,8 +22,12 @@ export default function LiveComposition({ onVideoReady, onVideoStopped, onLayout
       const all = await navigator.mediaDevices.enumerateDevices();
       const cameras = all.filter(d => d.kind === "videoinput");
       setDevices(cameras);
-      const obs = cameras.find(d => /obs virtual camera/i.test(d.label));
-      if (obs) setDeviceId(current => obs ? obs.deviceId : (current || cameras[0]?.deviceId || ""));
+      setDeviceId(current => {
+        if (current && cameras.some(device => device.deviceId === current)) return current;
+        const phoneCam = cameras.find(device => /droidcam|iriun|ivcam|phone link/i.test(device.label));
+        const obs = cameras.find(device => /obs virtual camera/i.test(device.label));
+        return (phoneCam || obs || cameras[0])?.deviceId || "";
+      });
     } catch (e) { setError("Could not list camera devices: " + (e.message || e)); }
   }, []);
 
@@ -77,8 +81,8 @@ export default function LiveComposition({ onVideoReady, onVideoStopped, onLayout
   return <section className="content-panel production-panel" style={{display:active?"block":"none"}}>
     <div className="panel-heading"><div><h2>OBS Live Camera & Composition</h2><p>OBS controls the physical camera. Church Media Studio receives OBS Virtual Camera and composes the preacher with scripture.</p></div><span className="small-label">LIVE VIDEO INPUT</span></div>
     <div className="obs-workflow">
-      <div className="settings-section"><h3>OBS camera workflow</h3><ol className="ndi-steps">
-        <li>In OBS, create a dedicated scene and add your physical camera as a <strong>Video Capture Device</strong>. Keep only the camera in this scene.</li>
+      <div className="settings-section"><h3>OBS, USB and phone camera workflow</h3><ol className="ndi-steps">
+        <li>Connect a USB webcam, OBS Virtual Camera, or a phone camera that exposes a Windows virtual webcam.</li><li>For a DroidCam-style phone camera, install the DroidCam app on your phone and its Windows client/driver on this PC. Connect both devices over the same Wi-Fi or USB, then start the DroidCam client.</li><li>Choose the DroidCam virtual camera below. PRIMORA detects it like any other Windows camera device; the DroidCam app/driver is not bundled.</li><li>In OBS, create a dedicated scene and add your physical camera as a <strong>Video Capture Device</strong>. Keep only the camera in this scene.</li>
         <li>Keep the green backdrop visible in this dedicated camera scene. Church Media Studio will remove the green and place the preacher.</li>
         <li>In OBS, click <strong>Start Virtual Camera</strong>.</li>
         <li>Select <strong>OBS Virtual Camera</strong> below, then start the input.</li>
@@ -94,7 +98,7 @@ export default function LiveComposition({ onVideoReady, onVideoStopped, onLayout
         <div className={"camera-status "+(running?"active":"")}>{status}</div>
         {error && <div className="error-box">{error}</div>}
         <video ref={videoRef} className="live-camera-preview" muted playsInline autoPlay />
-        <p className="hint">If the device list does not show OBS Virtual Camera, start it in OBS and press Refresh devices.</p>
+        <p className="hint">If the device list does not show DroidCam, start its Windows client first. For OBS Virtual Camera, start it in OBS. Then press Refresh devices.</p>
       </div>
     </div>
     <div className="settings-section">
