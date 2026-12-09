@@ -157,7 +157,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
 
   return <div className="bible-language-tools">
     <div className="bible-language-row">
-      <label>Bible language / dialect · {languages.length + 1} available
+      <label>Bible language / dialect · {languages.length} languages
         <select value={language} onChange={e => changeLanguage(e.target.value)}>
           {languages.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
