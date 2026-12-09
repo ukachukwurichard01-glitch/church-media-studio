@@ -343,3 +343,17 @@ footer{color:#596273;font-size:8px;letter-spacing:1.3px;text-align:center;paddin
 .mode-simple .control-panel-title small,.mode-simple .control-room-footer,.mode-simple .workspace-customise{display:none}
 .mode-simple .control-grid{grid-template-columns:1fr}.mode-simple .control-panel:not(.live-panel):not(.queue-panel){display:none}
 @media(max-width:1050px){.control-grid{grid-template-columns:1fr}.control-room-heading{align-items:flex-start;flex-direction:column}.workspace-customise{align-items:flex-start;flex-direction:column}}
+
+
+/* PRIMORA multi-language Bible selector */
+.bible-language-tools{display:grid;gap:10px;margin:12px 0;padding:13px;border:1px solid #303949;border-radius:9px;background:#0c111a}
+.bible-language-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bible-language-row label{display:grid;gap:6px;color:#c7cfdb;font-size:10px;font-weight:700}
+.bible-language-row select{width:100%;min-width:0;padding:10px;border:1px solid #394354;border-radius:6px;background:#151c28;color:#f0f2f5;font:inherit}
+.bible-translation-meta,.bible-language-status{display:flex;flex-wrap:wrap;gap:8px 13px;color:#8d9aab;font-size:9px;line-height:1.5}
+.bible-translation-meta a{color:#d8b96f;text-decoration:underline}
+.bible-language-status{padding-top:8px;border-top:1px solid #252e3b}
+.bible-language-status strong{color:#8fd5a6}
+.bible-language-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bible-language-actions .hint{font-size:9px;color:#8290a2}
+@media(max-width:680px){.bible-language-row{grid-template-columns:1fr}}
