@@ -1089,7 +1089,7 @@ export default function App() {
         </section>}
 
         {active === "Bible" && <section className="content-panel">
-          <div className="panel-heading"><div><h2>Holy Bible · Multiple Languages</h2><p>Offline King James Version plus online Igbo, Hausa and Yoruba translations.</p></div><span className="small-label">{bible ? "KJV READY" : "LOADING KJV"}</span></div>
+          <div className="panel-heading"><div><h2>Holy Bible · Multiple Languages</h2><p>Offline KJV plus the first 100 available Bible languages, with chapter downloads for offline reading.</p></div><span className="small-label">{bible ? "KJV READY" : "LOADING KJV"}</span></div>
           <BibleLanguageSelector book={book} chapter={chapter} onVerses={setTranslatedVerses} onName={setTranslationName} />
           {bibleError && <div className="error-box">{bibleError}</div>}
           {!bible && !bibleError && <div className="loading-box">Loading the offline KJV Bible…</div>}
