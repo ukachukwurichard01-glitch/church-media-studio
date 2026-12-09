@@ -4,11 +4,12 @@ import LiveComposition from "./LiveComposition.jsx";
 import MotionTemplates from "./MotionTemplates.jsx";
 import BibleLanguageSelector from "./BibleLanguageSelector.jsx";
 import PluginManager from "./PluginManager.jsx";
+import RemoteControl from "./RemoteControl.jsx";
 
 const MENU_GROUPS = [
   { label: "WORKSPACE", items: [["Dashboard", "DB"], ["Bible", "BI"], ["Hymns", "HY"], ["Songs", "SO"], ["Presentations", "PR"], ["Service Planner", "SP"]] },
   { label: "PRODUCTION", items: [["Live Composition", "LC"], ["Templates & 3D", "3D"], ["Lower Thirds", "LT"], ["Media Library", "ML"], ["Announcements", "AN"], ["Countdown", "CD"], ["Stage Views", "SV"]] },
-  { label: "BROADCAST & SYSTEM", items: [["Recording Studio", "REC"], ["NDI & OBS", "NDI"], ["Updates", "UP"], ["Plugins", "PLG"], ["Settings", "SET"]] }
+  { label: "BROADCAST & SYSTEM", items: [["Recording Studio", "REC"], ["NDI & OBS", "NDI"], ["Updates", "UP"], ["Plugins", "PLG"], ["Remote Control", "QR"], ["Settings", "SET"]] }
 ];
 
 const BOOKS = [
@@ -202,7 +203,7 @@ export default function App() {
     ["Presentations","Create and control slides"],["Live Composition","Edit live visual composition"],["Templates & 3D","Build visual scenes"],
     ["Lower Thirds","Edit speaker graphics"],["Media Library","Browse images, video and audio"],["Announcements","Prepare church notices"],
     ["Countdown","Control service countdown"],["Stage Views","Manage confidence displays"],["Recording Studio","Manage recordings"],["NDI & OBS","Broadcast controls"],
-    ["Service Planner","Build the service order"],["Updates","Application updates"],["Plugins","Install and manage offline extensions"],["Settings","Preferences and system settings"]
+    ["Service Planner","Build the service order"],["Updates","Application updates"],["Plugins","Install and manage offline extensions"],["Remote Control","Pair a phone over Wi-Fi"],["Settings","Preferences and system settings"]
   ];
   const filteredWorkspaceCommands = workspaceCommands.filter(([name,description]) => (name+" "+description).toLowerCase().includes(commandQuery.toLowerCase()));
   function runWorkspaceCommand(name) {
@@ -709,6 +710,30 @@ export default function App() {
   const verses = chapters[chapter - 1] || [];
   const displayedVerses = translatedVerses || verses;
   const currentText = displayedVerses[selectedVerse - 1] || verses[selectedVerse - 1] || "";
+  useEffect(() => {
+    const unsubscribe = window.churchStudio?.onRemoteCommand?.(command => {
+      if (!command) return;
+      if (command.command === "navigate" && command.page) { setActive(command.page); return; }
+      if (command.command === "blackout") { setBlackout(true); setControlNotice("Blackout activated from phone remote."); return; }
+      if (command.command === "restore") { setBlackout(false); setControlNotice("Program output restored from phone remote."); return; }
+      if (command.command === "show-welcome") { setBlackout(false); sendLive("Welcome to Church", "PRIMORA", "Welcome"); return; }
+      if (command.command === "next-verse" || command.command === "previous-verse") {
+        const next = Math.max(1, Math.min(verses.length || 1, selectedVerse + (command.command === "next-verse" ? 1 : -1)));
+        setActive("Bible"); setSelectedVerse(next);
+        const text = displayedVerses[next - 1] || verses[next - 1] || "";
+        if (text) sendLive(text, book + " " + chapter + ":" + next + " · " + translationName, "Bible");
+        return;
+      }
+      if ((command.command === "next-section" || command.command === "previous-section") && selectedSong) {
+        const next = Math.max(0, Math.min(selectedSong.verses.length - 1, stanza + (command.command === "next-section" ? 1 : -1)));
+        setActive("Hymns"); setStanza(next);
+        const section = selectedSong.verses[next] || "";
+        if (section) sendLive(section, (selectedSong.number ? "Hymn " + selectedSong.number + " · " : "") + selectedSong.title + " · Section " + (next + 1), "Song");
+      }
+    });
+    return () => unsubscribe?.();
+  }, [verses, selectedVerse, displayedVerses, book, chapter, translationName, selectedSong, stanza]);
+
 
   const filteredSongs = useMemo(() => {
     const source = active === "Hymns"
@@ -1041,6 +1066,7 @@ export default function App() {
         </section>}
 
         {active === "Plugins" && <PluginManager onRunAction={action => { if (action?.type === "open-page") setActive(action.page); }} />}
+        {active === "Remote Control" && <RemoteControl />}
 
         {active === "Updates" && <section className="content-panel">
           <div className="panel-heading">
