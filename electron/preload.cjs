@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("churchStudio", {
   getAppInfo: () => ipcRenderer.invoke("app:info"),
+  readBibleFile: (fileName) => ipcRenderer.invoke("bible:read", fileName),
   checkForUpdates: () => ipcRenderer.invoke("updates:check"),
   downloadUpdate: () => ipcRenderer.invoke("updates:download"),
   installUpdate: () => ipcRenderer.invoke("updates:install"),
