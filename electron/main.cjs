@@ -233,11 +233,11 @@ try {
   }}));
   autoUpdater.on("error", error => sendUpdateStatus({ type: "error", text: error?.message || "Updater error." }));
 } catch (error) {
-  console.error("Church Media Studio updater could not load:", error);
+  console.error("PRIMORA updater could not load:", error);
 }
 
 ipcMain.handle("app:info", () => ({
-  name: "Church Media Studio",
+  name: "PRIMORA",
   version: app.getVersion(),
   platform: process.platform,
   isPackaged: app.isPackaged
@@ -273,7 +273,7 @@ ipcMain.handle("updates:install", () => {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1500, height: 950, minWidth: 1100, minHeight: 700,
-    backgroundColor: "#080a10", title: "Church Media Studio",
+    backgroundColor: "#080a10", title: "PRIMORA",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),

@@ -1,8 +1,8 @@
 {
-  "name": "church-media-studio",
+  "name": "primora",
   "version": "1.5.1",
   "private": true,
-  "description": "Church Media Studio — professional church presentation, motion graphics and broadcast workspace",
+  "description": "PRIMORA — an offline-first church presentation, worship, media and broadcast platform",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
@@ -47,7 +47,7 @@
     "nsis": {
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Church Media Studio"
+      "shortcutName": "PRIMORA"
     },
     "publish": [
       {
@@ -57,7 +57,7 @@
         "releaseType": "release"
       }
     ],
-    "artifactName": "Church.Media.Studio-Setup-${version}.${ext}",
+    "artifactName": "PRIMORA-Setup-${version}.${ext}",
     "mac": {
       "target": [
         {
@@ -92,5 +92,5 @@
     }
   },
   "author": "MADE BY UKACHUKWU RICHARD AND JAMES GODSWILL",
-  "productName": "Church Media Studio"
+  "productName": "PRIMORA"
 }

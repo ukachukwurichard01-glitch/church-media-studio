@@ -309,3 +309,58 @@ footer{color:#596273;font-size:8px;letter-spacing:1.3px;text-align:center;paddin
 .program-bible-side.bible-left-preacher-right{left:0;top:0;width:42%;height:100%}
 .program-bible-side.preacher-bottom-bible-top{left:0;top:0;width:100%;height:42%;text-align:center;align-items:center;padding:5px 12px}
 .program-bible-side.preacher-bottom-bible-top span{max-width:95%}
+
+
+/* PRIMORA Unified Control Room */
+.primora-control-room{display:grid;gap:17px;padding-bottom:18px}
+.control-room-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
+.control-room-heading h2{font:800 30px Manrope;margin:7px 0 4px;letter-spacing:-.8px}
+.control-room-heading p{color:#929baa;font-size:12px;margin:0}
+.mode-switch{display:flex;gap:4px;padding:4px;border:1px solid #303746;background:#0d1119;border-radius:9px}
+.mode-switch button{border:0;background:transparent;color:#8f99a9;padding:9px 13px;border-radius:6px;font-size:10px}
+.mode-switch button.active{background:#332a19;color:#f2d58f;box-shadow:inset 0 0 0 1px #715b34}
+.command-universe{position:relative;display:flex;align-items:center;gap:12px;border:1px solid #665334;background:linear-gradient(110deg,#171a22,#11151e);border-radius:11px;padding:0 15px;min-height:54px;box-shadow:0 8px 35px #0003}
+.command-universe>span{font-size:23px;color:#d9bb74}.command-universe input{border:0;background:transparent;box-shadow:none;padding:15px 0;font-size:12px}.command-universe kbd{border:1px solid #3d4553;border-radius:5px;padding:4px 7px;color:#8e98a8;font-size:9px}
+.command-results{position:absolute;z-index:20;top:calc(100% + 6px);left:0;right:0;background:#111722;border:1px solid #51432b;border-radius:9px;padding:6px;box-shadow:0 16px 40px #0009;max-height:310px;overflow:auto}
+.command-results button{width:100%;display:grid;grid-template-columns:1fr auto;gap:4px 12px;text-align:left;background:transparent;border:0;border-radius:6px;padding:10px;color:#e9edf4}.command-results button:hover{background:#252a35}.command-results strong{font-size:12px}.command-results small{color:#8f99a9;font-size:10px;grid-column:1}.command-results button span{grid-column:2;grid-row:1/3;color:#d6b66d}.command-results p{padding:12px;color:#929baa;font-size:11px}
+.control-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #282e3a;background:#0e121a;border-radius:9px;padding:10px 13px}
+.live-state{font-size:10px;letter-spacing:1px;color:#aeb6c4;display:flex;align-items:center}.live-state i{width:8px;height:8px;border-radius:50%;background:#687384;margin-right:9px}.live-state i.on{background:#ff6262;box-shadow:0 0 12px #ff626288}
+.toolbar-actions{display:flex;gap:7px;flex-wrap:wrap}.toolbar-actions button,.quick-tools button{border:1px solid #353d4c;background:#171d28;color:#c7ceda;border-radius:6px;padding:8px 11px;font-size:10px}.toolbar-actions button:first-child{color:#ffaaaa;border-color:#674343}.toolbar-actions button:nth-child(2){color:#e4ca8a;border-color:#685735}
+.control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:stretch}
+.control-panel{border:1px solid #29313f;background:linear-gradient(145deg,#141a25,#0f131c);border-radius:11px;padding:16px;min-width:0;box-shadow:0 10px 25px #0002}
+.control-panel-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.control-panel-title small{color:#9a8454;font-size:8px;letter-spacing:1.4px}.control-panel-title h3{font:700 16px Manrope;margin:5px 0 0}
+.live-pill,.standby-pill,.preview-pill{font-size:8px;letter-spacing:1px;padding:5px 7px;border-radius:5px}.live-pill{color:#ff9999;background:#451f25}.standby-pill{color:#aab3c1;background:#252c38}.preview-pill{color:#e4ca8a;background:#332b1c}
+.control-monitor{min-height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:18px;background:radial-gradient(ellipse at 50% 0,#2a2418,#07090e 75%);border:1px solid #453923;border-radius:7px;color:#fff0cd;overflow:hidden}
+.control-monitor small{font-size:9px;letter-spacing:1.5px;color:#d5b66e}.control-monitor strong{font:600 clamp(17px,2vw,25px)/1.45 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere;max-height:100px;overflow:hidden}
+.next-monitor{background:radial-gradient(ellipse at 50% 0,#1d2b3c,#080b12 75%);border-color:#2c4158;color:#dcecff}.next-monitor small{color:#86a8ca}.next-monitor strong{font:700 17px Manrope}.next-monitor span{font-size:9px;color:#91a0b3}
+.panel-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;color:#7f8999;font-size:9px}.panel-foot button{border:0;background:transparent;color:#d6b66d;font-size:9px}
+.quick-launch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.quick-launch-grid button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;border:1px solid #2d3543;border-radius:7px;background:#0d121b;color:#bfc7d4;padding:11px 10px;font-size:9px}.quick-launch-grid button:hover{border-color:#9a7c45;background:#1b202a}.quick-launch-grid b{font-size:18px;color:#dfc17c}
+.adjustment-row label{display:flex;justify-content:space-between;color:#c5ccd7;font-size:11px}.adjustment-row label strong{color:#e6c77f}.adjustment-row input{padding:0;margin:15px 0;accent-color:#d4af68}.adjustment-row p{color:#788394;font-size:9px;line-height:1.5;margin:0}.quick-tools{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.workspace-customise{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 15px;border:1px solid #252d39;border-radius:9px;background:#0d1119}.workspace-customise>div:first-child{display:grid;gap:4px}.workspace-customise strong{font-size:10px;color:#d9c18b}.workspace-customise span{font-size:9px;color:#778293}.panel-toggles{display:flex;gap:6px;flex-wrap:wrap}.panel-toggles button{border:1px solid #343d4b;background:#151b25;color:#8994a5;border-radius:5px;padding:7px 9px;font-size:9px}.panel-toggles button.selected{border-color:#79633a;color:#e2c77f;background:#292315}
+.control-notice{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #665332;background:#211c12;color:#e4ca8a;border-radius:7px;padding:10px 13px;font-size:10px}.control-notice button{border:0;background:transparent;color:#d9bb74;font-size:10px}
+.control-room-footer{display:flex;justify-content:space-between;color:#586477;font-size:8px;letter-spacing:1.3px;padding:5px 2px}
+.mode-simple .control-panel-title small,.mode-simple .control-room-footer,.mode-simple .workspace-customise{display:none}
+.mode-simple .control-grid{grid-template-columns:1fr}.mode-simple .control-panel:not(.live-panel):not(.queue-panel){display:none}
+@media(max-width:1050px){.control-grid{grid-template-columns:1fr}.control-room-heading{align-items:flex-start;flex-direction:column}.workspace-customise{align-items:flex-start;flex-direction:column}}
+
+
+/* PRIMORA multi-language Bible selector */
+.bible-language-tools{display:grid;gap:10px;margin:12px 0;padding:13px;border:1px solid #303949;border-radius:9px;background:#0c111a}
+.bible-language-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bible-language-row label{display:grid;gap:6px;color:#c7cfdb;font-size:10px;font-weight:700}
+.bible-language-row select{width:100%;min-width:0;padding:10px;border:1px solid #394354;border-radius:6px;background:#151c28;color:#f0f2f5;font:inherit}
+.bible-translation-meta,.bible-language-status{display:flex;flex-wrap:wrap;gap:8px 13px;color:#8d9aab;font-size:9px;line-height:1.5}
+.bible-translation-meta a{color:#d8b96f;text-decoration:underline}
+.bible-language-status{padding-top:8px;border-top:1px solid #252e3b}
+.bible-language-status strong{color:#8fd5a6}
+.bible-language-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bible-language-actions .hint{font-size:9px;color:#8290a2}
+@media(max-width:680px){.bible-language-row{grid-template-columns:1fr}}
+
+
+.bible-offline-packs{display:flex;flex-direction:column;gap:9px;margin-top:14px;padding:12px;border:1px solid rgba(212,175,55,.24);border-radius:12px;background:rgba(0,0,0,.16)}
+.bible-offline-packs>strong{color:var(--gold,#d4af37);font-size:12px}
+.bible-offline-pack{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-size:12px}
+.bible-offline-pack .secondary-btn{flex:0 0 auto}
+.bible-language-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
