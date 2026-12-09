@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const zlib = require("zlib");
@@ -283,6 +283,119 @@ ipcMain.handle("updates:install", () => {
   if (!app.isPackaged || !autoUpdater) return { ok: false, error: "The updater is not available in this build." };
   autoUpdater.quitAndInstall(false, true);
   return { ok: true };
+});
+
+
+// PRIMORA declarative plugin manager. Plugin packages are data-only; no plugin code is executed.
+const PLUGIN_PAGES = new Set(["Dashboard","Bible","Hymns","Songs","Presentations","Service Planner","Live Composition","Templates & 3D","Lower Thirds","Media Library","Announcements","Countdown","Stage Views","Recording Studio","NDI & OBS","Updates","Plugins","Settings"]);
+const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9.-]{2,63}$/;
+function getPluginRoot() { return path.join(app.getPath("userData"), "plugins"); }
+function getPluginStatePath() { return path.join(getPluginRoot(), "plugin-state.json"); }
+function validatePluginManifest(m) {
+  if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error("Plugin manifest must be a JSON object.");
+  if (typeof m.id !== "string" || !PLUGIN_ID_PATTERN.test(m.id)) throw new Error("Plugin ID must be 3–64 lowercase letters, numbers, dots or hyphens.");
+  if (typeof m.name !== "string" || !m.name.trim() || m.name.length > 80) throw new Error("Plugin name is missing or too long.");
+  if (typeof m.version !== "string" || !/^\d+\.\d+\.\d+([+-][a-zA-Z0-9.-]+)?$/.test(m.version)) throw new Error("Plugin version must use semantic versioning, such as 1.0.0.");
+  if (typeof m.description !== "string" || m.description.length > 500) throw new Error("Plugin description is missing or too long.");
+  if (typeof m.author !== "string" || m.author.length > 100) throw new Error("Plugin author is missing or too long.");
+  const actions = m.quickActions ?? [];
+  if (!Array.isArray(actions) || actions.length > 20) throw new Error("A plugin may provide at most 20 quick actions.");
+  const ids = new Set();
+  for (const a of actions) {
+    if (!a || typeof a !== "object" || typeof a.id !== "string" || !/^[a-z0-9-]{1,40}$/.test(a.id) ||
+        typeof a.label !== "string" || !a.label.trim() || a.label.length > 50 ||
+        typeof a.description !== "string" || a.description.length > 160 ||
+        a.action?.type !== "open-page" || !PLUGIN_PAGES.has(a.action.page)) throw new Error("Invalid quick action. Only approved open-page actions are supported.");
+    if (ids.has(a.id)) throw new Error("Plugin quick-action IDs must be unique.");
+    ids.add(a.id);
+  }
+  return { id:m.id, name:m.name.trim(), version:m.version, description:m.description.trim(), author:m.author.trim(),
+    quickActions:actions.map(a=>({id:a.id,label:a.label.trim(),description:a.description.trim(),action:{type:"open-page",page:a.action.page}})) };
+}
+async function readPluginState() {
+  try { const v=JSON.parse(await fs.promises.readFile(getPluginStatePath(),"utf8")); return v && typeof v==="object" && !Array.isArray(v) ? v : {}; }
+  catch { return {}; }
+}
+async function listInstalledPlugins() {
+  const root=getPluginRoot(); await fs.promises.mkdir(root,{recursive:true});
+  const state=await readPluginState(), entries=await fs.promises.readdir(root,{withFileTypes:true}), plugins=[];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !PLUGIN_ID_PATTERN.test(entry.name)) continue;
+    try {
+      const manifest=validatePluginManifest(JSON.parse(await fs.promises.readFile(path.join(root,entry.name,"manifest.json"),"utf8")));
+      if (manifest.id===entry.name) plugins.push({manifest,enabled:state[manifest.id]!==false});
+    } catch (error) { console.warn("Skipping invalid PRIMORA plugin:",entry.name,error.message); }
+  }
+  return plugins.sort((a,b)=>a.manifest.name.localeCompare(b.manifest.name));
+}
+function extractPluginZip(zipPath,destination) {
+  return new Promise((resolve,reject)=>{
+    if (process.platform!=="win32") return reject(new Error("ZIP plugin installation is currently supported on Windows only."));
+    const script = [
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem",
+      "$zipPath = $env:PRIMORA_PLUGIN_ZIP",
+      "$dest = [IO.Path]::GetFullPath($env:PRIMORA_PLUGIN_DEST)",
+      "$root = $dest.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar",
+      "$archive = [IO.Compression.ZipFile]::OpenRead($zipPath)",
+      "try {",
+      "  $total = 0; $count = 0",
+      "  foreach ($entry in $archive.Entries) {",
+      "    $count++; if ($count -gt 1000) { throw 'Plugin archive contains too many files.' }",
+      "    $name = $entry.FullName.Replace('/', '\\\\')",
+      "    if ([IO.Path]::IsPathRooted($name) -or $name -match '(^|\\\\)\\.\\.(\\\\|$)' -or $name -match '^[A-Za-z]:') { throw 'Unsafe path in plugin archive.' }",
+      "    $target = [IO.Path]::GetFullPath((Join-Path $dest $name))",
+      "    if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe path in plugin archive.' }",
+      "    $total += $entry.Length; if ($total -gt 157286400) { throw 'Plugin expands beyond the 150 MB safety limit.' }",
+      "  }",
+      "} finally { $archive.Dispose() }",
+      "[IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $dest)"
+    ].join("\n");
+    const child=spawn("powershell.exe",["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-Command",script],{
+      windowsHide:true,env:{...process.env,PRIMORA_PLUGIN_ZIP:zipPath,PRIMORA_PLUGIN_DEST:destination}
+    });
+    let stderr=""; child.stderr.setEncoding("utf8"); child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-4000);});
+    child.on("error",reject); child.on("close",code=>code===0?resolve():reject(new Error(stderr.trim()||"Could not safely extract the plugin ZIP.")));
+  });
+}
+ipcMain.handle("plugins:list",async()=>({ok:true,plugins:await listInstalledPlugins()}));
+ipcMain.handle("plugins:install",async()=>{
+  const picked=await dialog.showOpenDialog({title:"Install PRIMORA plugin",properties:["openFile"],filters:[{name:"PRIMORA Plugin ZIP",extensions:["zip"]}]});
+  if(picked.canceled||!picked.filePaths?.[0]) return {ok:false,canceled:true};
+  const zipPath=picked.filePaths[0], stat=await fs.promises.stat(zipPath);
+  if(stat.size>200*1024*1024) return {ok:false,error:"Plugin ZIP exceeds the 200 MB compressed-size limit."};
+  const root=getPluginRoot(); await fs.promises.mkdir(root,{recursive:true});
+  const staging=path.join(root,".staging-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+  await fs.promises.mkdir(staging,{recursive:false});
+  let backup="";
+  try {
+    await extractPluginZip(zipPath,staging);
+    const manifest=validatePluginManifest(JSON.parse(await fs.promises.readFile(path.join(staging,"manifest.json"),"utf8")));
+    const target=path.join(root,manifest.id); backup=target+".previous-"+Date.now();
+    try { await fs.promises.rename(target,backup); } catch(error) { if(error.code!=="ENOENT") throw error; }
+    try { await fs.promises.rename(staging,target); }
+    catch(error) { try { await fs.promises.rename(backup,target); } catch(_) {} throw error; }
+    if(backup) await fs.promises.rm(backup,{recursive:true,force:true});
+    return {ok:true,plugins:await listInstalledPlugins()};
+  } catch(error) {
+    await fs.promises.rm(staging,{recursive:true,force:true});
+    return {ok:false,error:error?.message||"Plugin installation failed."};
+  }
+});
+ipcMain.handle("plugins:set-enabled",async(_event,pluginId,enabled)=>{
+  if(typeof pluginId!=="string"||!PLUGIN_ID_PATTERN.test(pluginId)||typeof enabled!=="boolean") return {ok:false,error:"Invalid plugin setting."};
+  const installed=await listInstalledPlugins();
+  if(!installed.some(item=>item.manifest.id===pluginId)) return {ok:false,error:"Plugin is not installed."};
+  const state=await readPluginState(); state[pluginId]=enabled;
+  await fs.promises.mkdir(getPluginRoot(),{recursive:true});
+  await fs.promises.writeFile(getPluginStatePath(),JSON.stringify(state,null,2),"utf8");
+  return {ok:true,plugins:await listInstalledPlugins()};
+});
+ipcMain.handle("plugins:remove",async(_event,pluginId)=>{
+  if(typeof pluginId!=="string"||!PLUGIN_ID_PATTERN.test(pluginId)) return {ok:false,error:"Invalid plugin ID."};
+  await fs.promises.rm(path.join(getPluginRoot(),pluginId),{recursive:true,force:true});
+  const state=await readPluginState(); delete state[pluginId];
+  await fs.promises.writeFile(getPluginStatePath(),JSON.stringify(state,null,2),"utf8");
+  return {ok:true,plugins:await listInstalledPlugins()};
 });
 
 function createWindow() {
