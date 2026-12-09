@@ -11,12 +11,14 @@
     "start": "electron .",
     "build:ndi": "cmake -S native -B native/build -A x64 && cmake --build native/build --config Release",
     "predev": "node scripts/prepare-offline-bibles.cjs",
-    "prebuild": "node scripts/prepare-offline-bibles.cjs"
+    "prebuild": "node scripts/prepare-offline-bibles.cjs",
+    "bibles:prepare": "node scripts/prepare-offline-bibles.cjs"
   },
   "dependencies": {
     "react": "*",
     "react-dom": "*",
-    "electron-updater": "^6.6.2"
+    "electron-updater": "^6.6.2",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "*",
