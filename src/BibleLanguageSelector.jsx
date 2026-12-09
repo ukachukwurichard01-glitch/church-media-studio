@@ -18,23 +18,20 @@ function openBibleDb() {
   });
 }
 
-async function readCachedChapter(key) {
+async function dbRequest(mode, operation) {
   const db = await openBibleDb();
   return new Promise((resolve, reject) => {
-    const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(key);
-    request.onsuccess = () => { db.close(); resolve(request.result || null); };
-    request.onerror = () => { db.close(); reject(request.error); };
+    const tx = db.transaction(STORE_NAME, mode);
+    const request = operation(tx.objectStore(STORE_NAME));
+    request.onsuccess = () => { const value = request.result; db.close(); resolve(value); };
+    request.onerror = () => { const error = request.error; db.close(); reject(error); };
   });
 }
 
-async function saveCachedChapter(record) {
-  const db = await openBibleDb();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(record);
-    request.onsuccess = () => { db.close(); resolve(true); };
-    request.onerror = () => { db.close(); reject(request.error || new Error("Could not save this chapter offline.")); };
-  });
-}
+const readRecord = key => dbRequest("readonly", store => store.get(key));
+const saveRecord = record => dbRequest("readwrite", store => store.put(record));
+const readAllRecords = () => dbRequest("readonly", store => store.getAll());
+const deleteRecord = key => dbRequest("readwrite", store => store.delete(key));
 
 function extractVerses(data) {
   const content = data?.chapter?.content || data?.content || [];
@@ -46,6 +43,17 @@ function normalizeName(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+function getChapterFromPack(pack, book, chapter) {
+  const wanted = normalizeName(book);
+  const selectedBook = (pack?.books || []).find(item =>
+    [item.commonName, item.name, item.shortName, item.title, item.id].some(name => normalizeName(name) === wanted)
+  );
+  const selectedChapter = selectedBook?.chapters?.find(item =>
+    Number(item.chapter?.number ?? item.number) === Number(chapter)
+  );
+  return selectedChapter ? extractVerses(selectedChapter) : [];
+}
+
 export default function BibleLanguageSelector({ book, chapter, onVerses, onName }) {
   const [translations, setTranslations] = useState([]);
   const [language, setLanguage] = useState("English");
@@ -55,6 +63,15 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
   const [catalogStatus, setCatalogStatus] = useState("Loading language catalogue…");
   const [busy, setBusy] = useState(false);
   const [savedOffline, setSavedOffline] = useState(false);
+  const [packs, setPacks] = useState([]);
+  const [packProgress, setPackProgress] = useState("");
+
+  const refreshPacks = async () => {
+    try {
+      const records = await readAllRecords();
+      setPacks(records.filter(record => record.kind === "complete-translation"));
+    } catch { setPacks([]); }
+  };
 
   useEffect(() => {
     let active = true;
@@ -64,10 +81,10 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
     })();
     if (Array.isArray(cached) && cached.length) {
       setTranslations(cached);
-      setCatalogStatus("Language catalogue available · " + cached.length + " translations cached");
+      setCatalogStatus("Saved catalogue · " + cached.length + " translations");
     }
     fetch(API + "/available_translations.json")
-      .then(response => { if (!response.ok) throw new Error("The online Bible catalogue could not be loaded."); return response.json(); })
+      .then(response => { if (!response.ok) throw new Error("The online Bible catalogue could not be be loaded."); return response.json(); })
       .then(data => {
         if (!active) return;
         const all = (data.translations || []).filter(t =>
@@ -75,14 +92,15 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
         );
         setTranslations(all);
         localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(all));
-        setCatalogStatus("Live catalogue loaded · " + all.length + " translations");
+        setCatalogStatus("Live catalogue · " + all.length + " translations");
         setError("");
       })
       .catch(e => {
         if (!active) return;
-        setCatalogStatus(cached?.length ? "Using saved language catalogue · connect to refresh" : "Catalogue unavailable · connect to load languages");
+        setCatalogStatus(cached?.length ? "Using saved catalogue · connect to refresh" : "Catalogue unavailable · connect once to load languages");
         if (!cached?.length) setError(e.message || "Bible catalogue unavailable.");
       });
+    refreshPacks();
     return () => { active = false; };
   }, []);
 
@@ -107,6 +125,8 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
   const selectedTranslation = useMemo(() =>
     translations.find(t => String(t.id) === translationId), [translations, translationId]);
 
+  const selectedPack = packs.find(pack => pack.translationId === translationId);
+
   useEffect(() => {
     let active = true;
     setSavedOffline(false);
@@ -123,29 +143,41 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
     const load = async () => {
       setBusy(true);
       setError("");
-      const key = translationId + ":" + normalizeName(book) + ":" + chapter;
       try {
-        const cached = await readCachedChapter(key).catch(() => null);
+        const completePack = await readRecord(translationId + ":COMPLETE").catch(() => null);
+        if (completePack?.data) {
+          const offlineVerses = getChapterFromPack(completePack.data, book, chapter);
+          if (offlineVerses.length) {
+            if (!active) return;
+            onVerses(offlineVerses);
+            onName(translation.name || translation.englishName || translationId);
+            setSavedOffline(true);
+            setStatus("Offline Bible pack · " + offlineVerses.length + " verses");
+            if (!navigator.onLine) return;
+          } else if (!navigator.onLine) {
+            throw new Error(book + " " + chapter + " is not in this downloaded pack.");
+          }
+        }
+        const chapterKey = translationId + ":" + normalizeName(book) + ":" + chapter;
+        const cached = await readRecord(chapterKey).catch(() => null);
         if (cached?.verses?.length) {
           if (!active) return;
           onVerses(cached.verses);
           onName(translation.name || translation.englishName || translationId);
           setSavedOffline(true);
           setStatus("Offline chapter ready · " + cached.verses.length + " verses");
+          if (!navigator.onLine) return;
         }
-        if (!navigator.onLine) {
-          if (!cached?.verses?.length) throw new Error("This chapter is not saved offline. Connect to the internet and load it first.");
-          return;
-        }
+        if (!navigator.onLine) throw new Error("This chapter is not downloaded. Connect to the internet and download the translation or chapter first.");
         setStatus("Loading " + (translation.name || translationId) + "…");
         const bookResponse = await fetch(API + "/" + encodeURIComponent(translationId) + "/books.json");
         if (!bookResponse.ok) throw new Error("This translation's book list is unavailable.");
         const bookData = await bookResponse.json();
         const wanted = normalizeName(book);
         const found = (bookData.books || []).find(b =>
-          [b.commonName, b.name, b.shortName, b.title].some(name => normalizeName(name) === wanted)
+          [b.commonName, b.name, b.shortName, b.title, b.id].some(name => normalizeName(name) === wanted)
         );
-        if (!found) throw new Error(book + " is not included in this translation. It contains " + (translation.numberOfBooks || "a partial number of") + " books.");
+        if (!found) throw new Error(book + " is not included in this translation.");
         const chapterResponse = await fetch(API + "/" + encodeURIComponent(translationId) + "/" + encodeURIComponent(found.id) + "/" + chapter + ".simple.json");
         if (!chapterResponse.ok) throw new Error("Could not load " + book + " " + chapter + " in this translation.");
         const chapterData = await chapterResponse.json();
@@ -155,17 +187,11 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
         onVerses(verses);
         onName(translation.name || translation.englishName || translationId);
         setStatus("Online chapter loaded · " + verses.length + " verses");
-        setSavedOffline(Boolean(cached?.verses?.length));
       } catch (e) {
         if (!active) return;
-        if (!navigator.onLine) {
-          setError(e.message || "This chapter is not available offline.");
-          if (!savedOffline) onVerses(null);
-        } else {
-          setError(e.message || "Translation could not be loaded.");
-          if (!savedOffline) onVerses(null);
-        }
+        setError(e.message || "Translation could not be loaded.");
         setStatus("Translation unavailable");
+        if (!savedOffline) onVerses(null);
       } finally {
         if (active) setBusy(false);
       }
@@ -183,8 +209,54 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
     setError("");
   };
 
+  const downloadCompleteBible = async () => {
+    if (!selectedTranslation || !translationId || translationId === "KJV") return;
+    if (!navigator.onLine) { setError("Connect to the internet to download this Bible pack."); return; }
+    const license = selectedTranslation.license || {};
+    if (license.publicDomain !== true && license.derivatives !== "allowed") {
+      const accepted = window.confirm(
+        "This translation is not clearly marked as public domain or as allowing derivative copies. Check its licence before downloading a complete offline copy. Continue only if you have permission for personal offline storage."
+      );
+      if (!accepted) return;
+    }
+    setBusy(true);
+    setError("");
+    setPackProgress("Preparing " + (selectedTranslation.name || translationId) + "…");
+    try {
+      const response = await fetch(API + "/" + encodeURIComponent(translationId) + "/complete.simple.json");
+      if (!response.ok) throw new Error("A complete offline file is not available for this translation. You can still save chapters individually.");
+      const data = await response.json();
+      if (!Array.isArray(data.books) || !data.books.length) throw new Error("The downloaded file did not contain Bible books.");
+      const record = {
+        key: translationId + ":COMPLETE",
+        kind: "complete-translation",
+        translationId,
+        translationName: selectedTranslation.name || selectedTranslation.englishName || translationId,
+        language,
+        licenseUrl: selectedTranslation.licenseUrl || "",
+        savedAt: new Date().toISOString(),
+        data
+      };
+      await saveRecord(record);
+      await refreshPacks();
+      const current = getChapterFromPack(data, book, chapter);
+      if (current.length) {
+        onVerses(current);
+        onName(record.translationName);
+        setSavedOffline(true);
+      }
+      setStatus("Complete Bible downloaded · available offline");
+      setPackProgress("Download complete · " + data.books.length + " books stored on this device.");
+    } catch (e) {
+      setError(e.message || "Could not download the complete Bible.");
+      setPackProgress("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveCurrentChapter = async () => {
-    if (!translationId || translationId === "KJV") return;
+    if (!translationId || translationId === "KJV" || !navigator.onLine) return;
     setBusy(true);
     setError("");
     try {
@@ -194,7 +266,7 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
       const bookData = await bookResponse.json();
       const wanted = normalizeName(book);
       const found = (bookData.books || []).find(b =>
-        [b.commonName, b.name, b.shortName, b.title].some(name => normalizeName(name) === wanted)
+        [b.commonName, b.name, b.shortName, b.title, b.id].some(name => normalizeName(name) === wanted)
       );
       if (!found) throw new Error(book + " is not included in this translation.");
       const response = await fetch(API + "/" + encodeURIComponent(translationId) + "/" + encodeURIComponent(found.id) + "/" + chapter + ".simple.json");
@@ -202,8 +274,9 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
       const data = await response.json();
       const verses = extractVerses(data);
       if (!verses.length) throw new Error("No verses were returned.");
-      await saveCachedChapter({
+      await saveRecord({
         key: translationId + ":" + normalizeName(book) + ":" + chapter,
+        kind: "chapter",
         translationId,
         translationName: translation?.name || translationId,
         language,
@@ -221,6 +294,16 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
     } finally {
       setBusy(false);
     }
+  };
+
+  const removePack = async pack => {
+    if (!window.confirm("Remove the downloaded " + pack.translationName + " Bible pack from this device?")) return;
+    try {
+      await deleteRecord(pack.key);
+      await refreshPacks();
+      setStatus("Offline Bible pack removed from this device.");
+      setSavedOffline(false);
+    } catch (e) { setError(e.message || "Could not remove this Bible pack."); }
   };
 
   return <div className="bible-language-tools">
@@ -246,16 +329,27 @@ export default function BibleLanguageSelector({ book, chapter, onVerses, onName 
     <div className="bible-language-status">
       <span>{catalogStatus} · {languages.length}/100 languages listed</span>
       <span>{status}</span>
-      {savedOffline && <strong>Current chapter saved offline</strong>}
+      {savedOffline && <strong>Offline reading ready</strong>}
     </div>
     <div className="bible-language-actions">
+      <button type="button" className="primary-btn" onClick={downloadCompleteBible} disabled={busy || !translationId || translationId === "KJV" || !navigator.onLine}>
+        {busy ? "Downloading…" : "↓ Download complete Bible for offline use"}
+      </button>
       <button type="button" className="secondary-btn" onClick={saveCurrentChapter} disabled={busy || !translationId || translationId === "KJV" || !navigator.onLine}>
-        {busy ? "Working…" : "↓ Save this chapter offline"}
+        Save this chapter
       </button>
       {translationId === "KJV" && <span className="hint">KJV is already bundled with PRIMORA.</span>}
-      {translationId !== "KJV" && <span className="hint">Saves the selected chapter on this device for offline use.</span>}
+      {translationId !== "KJV" && <span className="hint">Complete downloads require a published complete file. If unavailable, save chapters individually.</span>}
     </div>
+    {packProgress && <div className="bible-language-status"><strong>{packProgress}</strong></div>}
+    {packs.length > 0 && <div className="bible-offline-packs">
+      <strong>Downloaded offline Bible packs ({packs.length})</strong>
+      {packs.map(pack => <div className="bible-offline-pack" key={pack.key}>
+        <span>{pack.translationName} · {pack.language}</span>
+        <button type="button" className="secondary-btn" onClick={() => removePack(pack)}>Remove</button>
+      </div>)}
+    </div>}
     {error && <span className="translation-error">{error}</span>}
-    {!translations.length && <span className="hint">Connect to the internet once to load the language catalogue.</span>}
+    {!translations.length && <span className="hint">Connect once to load the language catalogue. Downloaded Bibles remain available offline.</span>}
   </div>;
 }
