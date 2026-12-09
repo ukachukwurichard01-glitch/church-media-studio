@@ -710,6 +710,22 @@ export default function App() {
   const verses = chapters[chapter - 1] || [];
   const displayedVerses = translatedVerses || verses;
   const currentText = displayedVerses[selectedVerse - 1] || verses[selectedVerse - 1] || "";
+  const filteredSongs = useMemo(() => {
+    const source = active === "Hymns"
+      ? (songCategory === "traditional" ? [...watchmanHymns, ...songs.filter(song => song.category === "traditional")] : songs.filter(song => song.category === "contemporary"))
+      : songs;
+    const query = songSearch.trim().toLowerCase();
+    return source.filter(song =>
+      (String(song.number || "") + " " + song.title + " " + (song.author || "") + " " + (song.verses || []).join(" ")).toLowerCase().includes(query)
+    );
+  }, [songs, watchmanHymns, songSearch, songCategory, active]);
+
+  const selectedSong = filteredSongs.find(s => s.id === selectedSongId) || filteredSongs[0] || null;
+
+  useEffect(() => {
+    if (selectedSong && selectedSong.id !== selectedSongId) setSelectedSongId(selectedSong.id);
+  }, [selectedSong, selectedSongId]);
+
   useEffect(() => {
     const unsubscribe = window.churchStudio?.onRemoteCommand?.(command => {
       if (!command) return;
@@ -733,23 +749,6 @@ export default function App() {
     });
     return () => unsubscribe?.();
   }, [verses, selectedVerse, displayedVerses, book, chapter, translationName, selectedSong, stanza]);
-
-
-  const filteredSongs = useMemo(() => {
-    const source = active === "Hymns"
-      ? (songCategory === "traditional" ? [...watchmanHymns, ...songs.filter(song => song.category === "traditional")] : songs.filter(song => song.category === "contemporary"))
-      : songs;
-    const query = songSearch.trim().toLowerCase();
-    return source.filter(song =>
-      (String(song.number || "") + " " + song.title + " " + (song.author || "") + " " + (song.verses || []).join(" ")).toLowerCase().includes(query)
-    );
-  }, [songs, watchmanHymns, songSearch, songCategory, active]);
-
-  const selectedSong = filteredSongs.find(s => s.id === selectedSongId) || filteredSongs[0] || null;
-
-  useEffect(() => {
-    if (selectedSong && selectedSong.id !== selectedSongId) setSelectedSongId(selectedSong.id);
-  }, [selectedSong, selectedSongId]);
 
   function sendLive(text, reference, kind, mediaUrl = null) {
     if (kind === "Bible") setCompositionBible({ text, reference });
