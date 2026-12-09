@@ -34,7 +34,9 @@ jobs:
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "chore: update lockfile for local QR pairing"
-            git push
+            git fetch origin primora-plugin-system
+            git rebase origin/primora-plugin-system
+            git push origin HEAD:primora-plugin-system
           }
       - name: Install locked dependencies
         run: npm ci
