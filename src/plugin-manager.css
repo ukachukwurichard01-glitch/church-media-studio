@@ -1,0 +1,12 @@
+/* PRIMORA Plugin Centre */
+.plugin-manager{max-width:1200px}.plugin-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px;border:1px solid #4b402a;border-radius:12px;background:linear-gradient(115deg,#211d15,#10141d);margin-bottom:18px}
+.plugin-hero h3{margin:8px 0 6px;font:700 20px Manrope;color:#f1d28c}.plugin-hero p{margin:0;color:#aeb7c5;font-size:12px;line-height:1.6}.plugin-symbol{font-size:25px;color:#e2c16f}
+.plugin-safety{display:grid;gap:6px;padding:14px 16px;border:1px solid #344334;background:#111a17;border-radius:8px;margin:14px 0 24px}.plugin-safety strong{font-size:11px;color:#b9d6b7}.plugin-safety span{font-size:11px;color:#aab7ad;line-height:1.6}
+.plugin-list-heading{display:flex;justify-content:space-between;align-items:center;margin:18px 0 12px}.plugin-list-heading h3{margin:0 0 4px;font:700 16px Manrope}.plugin-list-heading span{font-size:10px;color:#8e99a9}
+.plugin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:13px}.plugin-card{border:1px solid #2c3442;border-radius:10px;background:#0d121b;padding:16px;min-width:0}
+.plugin-card-top{display:flex;justify-content:space-between;align-items:center}.plugin-card-icon{font-size:20px;color:#d9b96d}.plugin-enabled,.plugin-disabled{font-size:9px;letter-spacing:1px;border:1px solid #405344;color:#a9d2ae;border-radius:20px;padding:4px 8px}.plugin-disabled{border-color:#454b56;color:#9aa3b0}
+.plugin-card h3{font:700 14px Manrope;margin:13px 0 6px}.plugin-card p{font-size:11px;color:#9aa5b5;line-height:1.6;min-height:35px}.plugin-meta{font-size:9px;color:#778394;margin:12px 0}
+.plugin-actions{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.plugin-card-footer{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #252d39;padding-top:12px;margin-top:12px}
+.plugin-toggle{display:flex;align-items:center;gap:8px;color:#b8c1ce;font-size:10px}.plugin-toggle input{accent-color:#c5a45d}.plugin-empty{border:1px dashed #394253;border-radius:10px;margin-top:12px}.plugin-empty small{color:#778394;font-size:9px}
+.plugin-message{border:1px solid #405344;background:#111a17;color:#b9d6b7;border-radius:7px;padding:11px 13px;font-size:11px;margin:12px 0}
+@media(max-width:720px){.plugin-hero{align-items:flex-start;flex-direction:column}}
