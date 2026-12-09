@@ -7,7 +7,7 @@
     "DavidCBaines/ebible_data/metadata/ebible_status.csv"
   ],
   "translationCount": 1068,
-  "languageCount": 891,
+  "languageCount": 871,
   "languages": [
     "'Auhelawa",
     "Abau",
@@ -28670,5 +28670,6 @@
       "redistributable": true,
       "downloadable": true
     }
-  ]
+  ],
+  "languageLabelCount": 891
 }
