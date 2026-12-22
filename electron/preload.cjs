@@ -5,6 +5,14 @@ contextBridge.exposeInMainWorld("churchStudio", {
   startRemote: () => ipcRenderer.invoke("remote:start"),
   stopRemote: () => ipcRenderer.invoke("remote:stop"),
   getRemoteStatus: () => ipcRenderer.invoke("remote:status"),
+  startWorldwideRemote: (config) => ipcRenderer.invoke("remote:worldwide-start", config),
+  stopWorldwideRemote: () => ipcRenderer.invoke("remote:worldwide-stop"),
+  getWorldwideRemoteStatus: () => ipcRenderer.invoke("remote:worldwide-status"),
+  onWorldwideRemoteStatus: (callback) => {
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on("remote:worldwide-status", listener);
+    return () => ipcRenderer.removeListener("remote:worldwide-status", listener);
+  },
   onRemoteCommand: (callback) => {
     const listener = (_event, message) => callback(message);
     ipcRenderer.on("remote:command", listener);
