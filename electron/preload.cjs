@@ -8,6 +8,12 @@ contextBridge.exposeInMainWorld("churchStudio", {
   startWorldwideRemote: (config) => ipcRenderer.invoke("remote:worldwide-start", config),
   stopWorldwideRemote: () => ipcRenderer.invoke("remote:worldwide-stop"),
   getWorldwideRemoteStatus: () => ipcRenderer.invoke("remote:worldwide-status"),
+
+  createConnectAccount: (input) => ipcRenderer.invoke("connect:account-create", input),
+  signInConnectAccount: (input) => ipcRenderer.invoke("connect:account-signin", input),
+  getConnectAccountStatus: () => ipcRenderer.invoke("connect:account-status"),
+  getConnectAccountDevices: () => ipcRenderer.invoke("connect:account-devices"),
+  linkConnectAccountDevice: (input) => ipcRenderer.invoke("connect:account-link-device", input),
   onWorldwideRemoteStatus: (callback) => {
     const listener = (_event, message) => callback(message);
     ipcRenderer.on("remote:worldwide-status", listener);
