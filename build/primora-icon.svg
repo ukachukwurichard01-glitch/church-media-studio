@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071b16"/><stop offset="1" stop-color="#020907"/></linearGradient>
+    <linearGradient id="p" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#08a84f"/><stop offset="1" stop-color="#8de34b"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#e8ad18"/><stop offset="1" stop-color="#ffe36a"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="34" y="34" width="956" height="956" rx="220" fill="url(#bg)" stroke="#145b38" stroke-width="18"/>
+  <path d="M240 786V298c0-34 27-61 61-61h248c177 0 282 100 282 261 0 160-105 261-282 261H427V786H240zm187-195h112c77 0 120-34 120-93s-43-93-120-93H427v186z" fill="url(#p)" filter="url(#glow)"/>
+  <path d="M641 174c93 25 167 99 192 192" fill="none" stroke="url(#gold)" stroke-width="40" stroke-linecap="round"/>
+  <path d="M667 87c137 37 245 145 282 282" fill="none" stroke="url(#gold)" stroke-width="34" stroke-linecap="round"/>
+  <circle cx="618" cy="385" r="28" fill="#ffe36a"/>
+</svg>
