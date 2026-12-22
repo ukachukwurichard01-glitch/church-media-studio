@@ -94,7 +94,7 @@ export class AccountHub {
       await this.state.storage.put("account", account);
       return json({ ok: true, devices: account.devices });
     }
-    const commandMatch = url.pathname.match(/^\\/devices\\/([^/]+)\\/command$/);
+    const commandMatch = url.pathname.match(/^\/devices\/([^/]+)\/command$/);
     if (commandMatch && request.method === "POST") {
       const deviceId = commandMatch[1].toLowerCase();
       if (!(account.devices || []).some(d => d.deviceId === deviceId)) return json({ ok: false, error: "This computer is not linked to your PRIMORA account." }, 403);
