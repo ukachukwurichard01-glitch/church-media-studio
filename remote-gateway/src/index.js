@@ -14,6 +14,30 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "GET,POST,OPTIONS" } });
     const url = new URL(request.url);
     if (url.pathname === "/" || url.pathname === "/mobile") return new Response(MOBILE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+    // Account identity API. Recovery keys are generated once and stored only as SHA-256 hashes.
+    if (url.pathname === "/v1/accounts/create" && request.method === "POST") {
+      const accountId = crypto.randomUUID();
+      const recoveryKey = randomHex(32);
+      const sessionToken = randomHex(32);
+      const hub = env.ACCOUNT_HUB.get(env.ACCOUNT_HUB.idFromName(accountId));
+      const created = await hub.fetch("https://account-hub.internal/create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ recoveryKey, sessionToken }) });
+      if (!created.ok) return json({ ok: false, error: "Could not create PRIMORA account." }, 500);
+      return json({ ok: true, accountId, recoveryKey, sessionToken, expiresInSeconds: 2592000 });
+    }
+    if (url.pathname === "/v1/accounts/authenticate" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      if (!validId(body.accountId) || typeof body.recoveryKey !== "string" || !/^[a-f0-9]{64}$/i.test(body.recoveryKey)) return json({ ok: false, error: "Enter a valid PRIMORA Account ID and Recovery Key." }, 400);
+      const hub = env.ACCOUNT_HUB.get(env.ACCOUNT_HUB.idFromName(body.accountId.toLowerCase()));
+      return hub.fetch("https://account-hub.internal/authenticate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ recoveryKey: body.recoveryKey }) });
+    }
+    const accountMatch = url.pathname.match(/^\/v1\/accounts\/([^/]+)(?:\/(.*))?$/);
+    if (accountMatch && validId(accountMatch[1])) {
+      const hub = env.ACCOUNT_HUB.get(env.ACCOUNT_HUB.idFromName(accountMatch[1].toLowerCase()));
+      const path = accountMatch[2] || "devices";
+      const headers = new Headers(request.headers);
+      const forwarded = new Request(new URL("/" + path, "https://account-hub.internal"), { method: request.method, headers, body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.text() });
+      return hub.fetch(forwarded);
+    }
     const match = url.pathname.match(/^\/v1\/devices\/([^/]+)(?:\/(.*))?$/);
     if (!match || !validId(match[1])) return json({ ok: false, error: "Unknown PRIMORA endpoint." }, 404);
     const id = match[1].toLowerCase();
@@ -22,6 +46,58 @@ export default {
     return stub.fetch(forwarded);
   }
 };
+
+export class AccountHub {
+  constructor(state) { this.state = state; }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
+    let account = await this.state.storage.get("account");
+    if (url.pathname === "/create" && request.method === "POST") {
+      if (account) return json({ ok: false, error: "Account already exists." }, 409);
+      if (!/^[a-f0-9]{64}$/i.test(body.recoveryKey || "") || !/^[a-f0-9]{64}$/i.test(body.sessionToken || "")) return json({ ok: false, error: "Invalid account credentials." }, 400);
+      account = { recoveryKeyHash: await digest(body.recoveryKey), sessions: [{ hash: await digest(body.sessionToken), expires: Date.now() + 30 * 24 * 60 * 60 * 1000, createdAt: Date.now() }], devices: [], createdAt: Date.now() };
+      await this.state.storage.put("account", account);
+      return json({ ok: true });
+    }
+    if (!account) return json({ ok: false, error: "PRIMORA account was not found." }, 404);
+    if (url.pathname === "/authenticate" && request.method === "POST") {
+      if (!/^[a-f0-9]{64}$/i.test(body.recoveryKey || "") || await digest(body.recoveryKey) !== account.recoveryKeyHash) return json({ ok: false, error: "Account ID or Recovery Key is incorrect." }, 401);
+      const sessionToken = randomHex(32);
+      account.sessions = (account.sessions || []).filter(s => s.expires > Date.now()).slice(-19);
+      account.sessions.push({ hash: await digest(sessionToken), expires: Date.now() + 30 * 24 * 60 * 60 * 1000, createdAt: Date.now() });
+      await this.state.storage.put("account", account);
+      return json({ ok: true, sessionToken, expiresInSeconds: 2592000 });
+    }
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    const tokenHash = await digest(token);
+    const session = (account.sessions || []).find(s => s.hash === tokenHash && s.expires > Date.now());
+    if (!session) return json({ ok: false, error: "PRIMORA account session is invalid or expired. Sign in again." }, 401);
+    if (url.pathname === "/devices" && request.method === "GET") return json({ ok: true, devices: account.devices || [] });
+    if (url.pathname === "/devices" && request.method === "POST") {
+      if (!validId(body.deviceId) || typeof body.name !== "string" || !body.name.trim()) return json({ ok: false, error: "A valid device ID and name are required." }, 400);
+      const devices = account.devices || [];
+      const existing = devices.find(d => d.deviceId === body.deviceId.toLowerCase());
+      if (existing) existing.name = body.name.trim().slice(0, 80);
+      else devices.push({ deviceId: body.deviceId.toLowerCase(), name: body.name.trim().slice(0, 80), addedAt: Date.now() });
+      account.devices = devices.slice(-50);
+      await this.state.storage.put("account", account);
+      return json({ ok: true, devices: account.devices });
+    }
+    const remove = url.pathname.match(/^\/devices\/([^/]+)$/);
+    if (remove && request.method === "DELETE") {
+      account.devices = (account.devices || []).filter(d => d.deviceId !== remove[1].toLowerCase());
+      await this.state.storage.put("account", account);
+      return json({ ok: true, devices: account.devices });
+    }
+    if (url.pathname === "/sessions/revoke-others" && request.method === "POST") {
+      account.sessions = [session];
+      await this.state.storage.put("account", account);
+      return json({ ok: true });
+    }
+    return json({ ok: false, error: "Unknown PRIMORA account endpoint." }, 404);
+  }
+}
 
 export class DeviceHub {
   constructor(state) { this.state = state; this.sockets = new Set(); }
