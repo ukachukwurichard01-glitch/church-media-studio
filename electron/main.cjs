@@ -615,6 +615,92 @@ ipcMain.handle("remote:worldwide-status", async () => {
   return { ok: true, configured: !!config, active: worldwideActive, gateway: config?.gateway || "", deviceId: config?.deviceId || "", pairing: worldwidePairing };
 });
 
+
+/* PRIMORA Connect account credentials. Session and recovery secrets are protected by safeStorage. */
+let connectAccountCache = null;
+function connectAccountPath() { return path.join(app.getPath("userData"), "connect-account.json"); }
+async function loadConnectAccount() {
+  if (connectAccountCache) return connectAccountCache;
+  try {
+    const saved = JSON.parse(await fs.promises.readFile(connectAccountPath(), "utf8"));
+    if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable.");
+    connectAccountCache = {
+      gateway: saved.gateway,
+      accountId: saved.accountId,
+      recoveryKey: safeStorage.decryptString(Buffer.from(saved.encryptedRecoveryKey, "base64")),
+      sessionToken: safeStorage.decryptString(Buffer.from(saved.encryptedSessionToken, "base64"))
+    };
+    return connectAccountCache;
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+async function saveConnectAccount(account) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure storage is unavailable; PRIMORA will not save account secrets in plaintext.");
+  const record = {
+    gateway: normalizeWorldwideGateway(account.gateway),
+    accountId: account.accountId,
+    encryptedRecoveryKey: safeStorage.encryptString(account.recoveryKey).toString("base64"),
+    encryptedSessionToken: safeStorage.encryptString(account.sessionToken).toString("base64")
+  };
+  await fs.promises.writeFile(connectAccountPath(), JSON.stringify(record, null, 2), { mode: 0o600 });
+  connectAccountCache = account;
+}
+async function connectAccountFetch(gateway, route, options = {}) {
+  const origin = normalizeWorldwideGateway(gateway);
+  const response = await fetch(origin + route, {
+    method: options.method || "GET",
+    headers: { "Content-Type": "application/json", ...(options.token ? { Authorization: "Bearer " + options.token } : {}) },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok) throw new Error(data.error || "PRIMORA account request failed.");
+  return data;
+}
+ipcMain.handle("connect:account-create", async (_event, input = {}) => {
+  try {
+    const gateway = normalizeWorldwideGateway(input.gateway);
+    const data = await connectAccountFetch(gateway, "/v1/accounts/create", { method: "POST", body: {} });
+    const account = { gateway, accountId: data.accountId, recoveryKey: data.recoveryKey, sessionToken: data.sessionToken };
+    await saveConnectAccount(account);
+    return { ok: true, accountId: data.accountId, recoveryKey: data.recoveryKey };
+  } catch (error) { return { ok: false, error: error?.message || "Could not create PRIMORA account." }; }
+});
+ipcMain.handle("connect:account-signin", async (_event, input = {}) => {
+  try {
+    const gateway = normalizeWorldwideGateway(input.gateway);
+    const data = await connectAccountFetch(gateway, "/v1/accounts/authenticate", { method: "POST", body: { accountId: input.accountId, recoveryKey: input.recoveryKey } });
+    await saveConnectAccount({ gateway, accountId: input.accountId, recoveryKey: input.recoveryKey, sessionToken: data.sessionToken });
+    return { ok: true, accountId: input.accountId };
+  } catch (error) { return { ok: false, error: error?.message || "Could not sign in to PRIMORA account." }; }
+});
+ipcMain.handle("connect:account-status", async () => {
+  try {
+    const account = await loadConnectAccount();
+    return { ok: true, signedIn: !!account, accountId: account?.accountId || "", gateway: account?.gateway || "" };
+  } catch (error) { return { ok: false, signedIn: false, error: error?.message || "Could not read PRIMORA account." }; }
+});
+ipcMain.handle("connect:account-devices", async () => {
+  try {
+    const account = await loadConnectAccount();
+    if (!account) throw new Error("Sign in to your PRIMORA account first.");
+    const data = await connectAccountFetch(account.gateway, "/v1/accounts/" + encodeURIComponent(account.accountId) + "/devices", { token: account.sessionToken });
+    return { ok: true, devices: data.devices || [] };
+  } catch (error) { return { ok: false, error: error?.message || "Could not load account devices." }; }
+});
+ipcMain.handle("connect:account-link-device", async (_event, input = {}) => {
+  try {
+    const account = await loadConnectAccount();
+    const device = await loadWorldwideConfig();
+    if (!account || !device) throw new Error("Sign in and register this PRIMORA computer first.");
+    const data = await connectAccountFetch(account.gateway, "/v1/accounts/" + encodeURIComponent(account.accountId) + "/devices", {
+      method: "POST", token: account.sessionToken, body: { deviceId: device.deviceId, name: input.name || os.hostname() }
+    });
+    return { ok: true, devices: data.devices || [] };
+  } catch (error) { return { ok: false, error: error?.message || "Could not link this computer to your account." }; }
+});
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1500, height: 950, minWidth: 1100, minHeight: 700,
