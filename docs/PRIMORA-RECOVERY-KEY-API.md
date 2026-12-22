@@ -18,13 +18,13 @@ Protected endpoints require `Authorization: Bearer {sessionToken}`. Account IDs 
 
 ## Storage and limits
 
-The account Durable Object stores the recovery-key hash, hashed session tokens, and account-scoped device directory. Session tokens expire after 30 days; the service keeps at most 20 sessions and 50 device-directory entries per account. Recovery keys are generated from 32 cryptographically random bytes.
+The account Durable Object stores the recovery-key hash, hashed session tokens, and account-scoped device directory. Before a device is added, the account service asks the device Durable Object to verify the Windows installation's existing high-entropy device secret; knowing a device ID alone is not sufficient to claim it. Session tokens expire after 30 days; the service keeps at most 20 sessions and 50 device-directory entries per account. Recovery keys are generated from 32 cryptographically random bytes.
 
 ## Required work before real use
 
 1. Wire account creation/sign-in into the Windows app and protect its session token and recovery key with Electron `safeStorage`.
 2. The mobile browser page now has recovery-key sign-in, account-scoped computer listing and allowlisted remote controls. Implement the native Android client with Android Keystore-backed credential storage; the browser page is not a native APK.
-3. Windows now has an account create/sign-in UI and can manually add its registered computer to the account directory. Automatic enrollment at startup is still pending.
+3. Windows now has an account create/sign-in UI and can manually add its registered computer to the account directory by proving possession of its device secret. Automatic enrollment at startup is still pending.
 4. Add recovery-key rotation, explicit session/device revocation UI, abuse/rate limiting, audit events, and account deletion.
 5. Add automated Worker tests for create/authenticate, invalid/replayed credentials, account isolation, expiry, revocation, and malformed input.
 6. Review CORS/origin policy, brute-force controls, operational quotas, data retention and incident recovery before deployment.
