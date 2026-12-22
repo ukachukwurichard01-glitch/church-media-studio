@@ -4,7 +4,7 @@
 Allow the PRIMORA Android companion (or a mobile browser/PWA) to find and control an authorised PRIMORA Windows computer over the public internet. The phone must not need Tailscale, a VPN, router port-forwarding, or the same Wi-Fi network.
 
 ## Gateway
-This branch introduces a Cloudflare Worker + SQLite-backed Durable Object gateway in `remote-gateway/`. Each computer has a stable device ID and a locally-held high-entropy secret. The Windows application initiates an outbound authenticated WebSocket to the gateway; the gateway routes approved commands back over that socket. This avoids inbound firewall/router configuration.
+This branch introduces a Cloudflare Worker + SQLite-backed Durable Object gateway in `remote-gateway/` and the first Windows-side outbound agent. Each computer has a stable device ID and a locally-held high-entropy secret. The Windows application now has a first-pass outbound authenticated WebSocket agent in `electron/main.cjs`. Its device secret is encrypted with Electron `safeStorage` before being saved in the PRIMORA user-data folder. The gateway routes approved commands back over that socket, and the desktop forwards them into the existing `remote:command` event. This avoids inbound firewall/router configuration.
 
 The gateway offers:
 - `POST /v1/devices/{id}/register` — first registration using a generated device secret.
