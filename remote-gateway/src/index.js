@@ -40,6 +40,7 @@ export default {
     }
     const match = url.pathname.match(/^\/v1\/devices\/([^/]+)(?:\/(.*))?$/);
     if (!match || !validId(match[1])) return json({ ok: false, error: "Unknown PRIMORA endpoint." }, 404);
+    if (["account-command", "account-status"].includes(match[2] || "")) return json({ ok: false, error: "Unknown PRIMORA endpoint." }, 404);
     const id = match[1].toLowerCase();
     const stub = env.DEVICE_HUB.get(env.DEVICE_HUB.idFromName(id));
     const forwarded = new Request(new URL("/" + (match[2] || ""), "https://device-hub.internal"), request);
@@ -73,7 +74,16 @@ export class AccountHub {
     const tokenHash = await digest(token);
     const session = (account.sessions || []).find(s => s.hash === tokenHash && s.expires > Date.now());
     if (!session) return json({ ok: false, error: "PRIMORA account session is invalid or expired. Sign in again." }, 401);
-    if (url.pathname === "/devices" && request.method === "GET") return json({ ok: true, devices: account.devices || [] });
+    if (url.pathname === "/devices" && request.method === "GET") {
+      const devices = [];
+      for (const item of account.devices || []) {
+        const stub = this.env.DEVICE_HUB.get(this.env.DEVICE_HUB.idFromName(item.deviceId));
+        const statusResponse = await stub.fetch("https://device-hub.internal/account-status", { headers: { "x-primora-account-hub": "true" } });
+        const status = await statusResponse.json().catch(() => ({}));
+        devices.push({ ...item, online: !!status.online, lastSeen: status.lastSeen || null, name: status.name || item.name });
+      }
+      return json({ ok: true, devices });
+    }
     if (url.pathname === "/devices" && request.method === "POST") {
       if (!validId(body.deviceId) || typeof body.name !== "string" || !body.name.trim()) return json({ ok: false, error: "A valid device ID and name are required." }, 400);
       const devices = account.devices || [];
@@ -83,6 +93,18 @@ export class AccountHub {
       account.devices = devices.slice(-50);
       await this.state.storage.put("account", account);
       return json({ ok: true, devices: account.devices });
+    }
+    const commandMatch = url.pathname.match(/^\\/devices\\/([^/]+)\\/command$/);
+    if (commandMatch && request.method === "POST") {
+      const deviceId = commandMatch[1].toLowerCase();
+      if (!(account.devices || []).some(d => d.deviceId === deviceId)) return json({ ok: false, error: "This computer is not linked to your PRIMORA account." }, 403);
+      if (!validCommand(body)) return json({ ok: false, error: "Unsupported PRIMORA command." }, 400);
+      const stub = this.env.DEVICE_HUB.get(this.env.DEVICE_HUB.idFromName(deviceId));
+      const result = await stub.fetch("https://device-hub.internal/account-command", {
+        method: "POST", headers: { "content-type": "application/json", "x-primora-account-hub": "true" },
+        body: JSON.stringify({ command: body.command, page: body.page || null })
+      });
+      return new Response(await result.text(), { status: result.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
     }
     const remove = url.pathname.match(/^\/devices\/([^/]+)$/);
     if (remove && request.method === "DELETE") {
@@ -141,6 +163,16 @@ export class DeviceHub {
       record.phoneTokens = phones.slice(-20);
       await this.state.storage.put("device", record);
       return json({ ok: true, token, deviceName: record.name });
+    }
+    if (url.pathname === "/account-status" && request.headers.get("x-primora-account-hub") === "true") {
+      return json({ ok: true, name: record.name, online: Date.now() - (record.lastSeen || 0) < 45000, lastSeen: record.lastSeen || null });
+    }
+    if (url.pathname === "/account-command" && request.method === "POST" && request.headers.get("x-primora-account-hub") === "true") {
+      if (!validCommand(data)) return json({ ok: false, error: "Unsupported PRIMORA command." }, 400);
+      const sockets = this.state.getWebSockets("computer");
+      if (!sockets.length) return json({ ok: false, error: "PRIMORA computer is currently offline." }, 409);
+      for (const socket of sockets) socket.send(JSON.stringify({ type: "command", command: data.command, page: data.page || null, sentAt: Date.now() }));
+      return json({ ok: true, message: "Command delivered to PRIMORA." });
     }
     if (url.pathname === "/status" && request.method === "GET") {
       const token = url.searchParams.get("token") || "";
