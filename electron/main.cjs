@@ -660,6 +660,7 @@ async function connectAccountFetch(gateway, route, options = {}) {
 }
 ipcMain.handle("connect:account-create", async (_event, input = {}) => {
   try {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable. PRIMORA will not create an account until it can protect your Recovery Key.");
     const gateway = normalizeWorldwideGateway(input.gateway);
     const data = await connectAccountFetch(gateway, "/v1/accounts/create", { method: "POST", body: {} });
     const account = { gateway, accountId: data.accountId, recoveryKey: data.recoveryKey, sessionToken: data.sessionToken };
@@ -669,6 +670,7 @@ ipcMain.handle("connect:account-create", async (_event, input = {}) => {
 });
 ipcMain.handle("connect:account-signin", async (_event, input = {}) => {
   try {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable. PRIMORA will not sign in until it can protect your session.");
     const gateway = normalizeWorldwideGateway(input.gateway);
     const data = await connectAccountFetch(gateway, "/v1/accounts/authenticate", { method: "POST", body: { accountId: input.accountId, recoveryKey: input.recoveryKey } });
     await saveConnectAccount({ gateway, accountId: input.accountId, recoveryKey: input.recoveryKey, sessionToken: data.sessionToken });
