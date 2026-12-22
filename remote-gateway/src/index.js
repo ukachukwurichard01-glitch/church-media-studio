@@ -40,7 +40,7 @@ export default {
     }
     const match = url.pathname.match(/^\/v1\/devices\/([^/]+)(?:\/(.*))?$/);
     if (!match || !validId(match[1])) return json({ ok: false, error: "Unknown PRIMORA endpoint." }, 404);
-    if (["account-command", "account-status"].includes(match[2] || "")) return json({ ok: false, error: "Unknown PRIMORA endpoint." }, 404);
+    if (["account-command", "account-status", "account-link"].includes(match[2] || "")) return json({ ok: false, error: "Unknown PRIMORA endpoint." }, 404);
     const id = match[1].toLowerCase();
     const stub = env.DEVICE_HUB.get(env.DEVICE_HUB.idFromName(id));
     const forwarded = new Request(new URL("/" + (match[2] || ""), "https://device-hub.internal"), request);
@@ -85,11 +85,18 @@ export class AccountHub {
       return json({ ok: true, devices });
     }
     if (url.pathname === "/devices" && request.method === "POST") {
-      if (!validId(body.deviceId) || typeof body.name !== "string" || !body.name.trim()) return json({ ok: false, error: "A valid device ID and name are required." }, 400);
+      if (!validId(body.deviceId) || typeof body.name !== "string" || !body.name.trim() || typeof body.deviceSecret !== "string" || body.deviceSecret.length < 40) return json({ ok: false, error: "A valid device ID, name and device proof are required." }, 400);
+      const deviceId = body.deviceId.toLowerCase();
+      const deviceStub = this.env.DEVICE_HUB.get(this.env.DEVICE_HUB.idFromName(deviceId));
+      const proofResponse = await deviceStub.fetch("https://device-hub.internal/account-link", {
+        method: "POST", headers: { "content-type": "application/json", "x-primora-account-hub": "true" },
+        body: JSON.stringify({ secret: body.deviceSecret })
+      });
+      if (!proofResponse.ok) return json({ ok: false, error: "This computer could not prove ownership of its device identity." }, 403);
       const devices = account.devices || [];
-      const existing = devices.find(d => d.deviceId === body.deviceId.toLowerCase());
+      const existing = devices.find(d => d.deviceId === deviceId);
       if (existing) existing.name = body.name.trim().slice(0, 80);
-      else devices.push({ deviceId: body.deviceId.toLowerCase(), name: body.name.trim().slice(0, 80), addedAt: Date.now() });
+      else devices.push({ deviceId, name: body.name.trim().slice(0, 80), addedAt: Date.now() });
       account.devices = devices.slice(-50);
       await this.state.storage.put("account", account);
       return json({ ok: true, devices: account.devices });
@@ -163,6 +170,10 @@ export class DeviceHub {
       record.phoneTokens = phones.slice(-20);
       await this.state.storage.put("device", record);
       return json({ ok: true, token, deviceName: record.name });
+    }
+    if (url.pathname === "/account-link" && request.method === "POST" && request.headers.get("x-primora-account-hub") === "true") {
+      if (await digest(data.secret || "") !== record.secretHash) return json({ ok: false, error: "Device proof failed." }, 403);
+      return json({ ok: true });
     }
     if (url.pathname === "/account-status" && request.headers.get("x-primora-account-hub") === "true") {
       return json({ ok: true, name: record.name, online: Date.now() - (record.lastSeen || 0) < 45000, lastSeen: record.lastSeen || null });
