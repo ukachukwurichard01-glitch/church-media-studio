@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const zlib = require("zlib");
@@ -481,6 +481,136 @@ function stopRemoteServer() {
 ipcMain.handle("remote:start",startRemoteServer);
 ipcMain.handle("remote:stop",()=>stopRemoteServer());
 ipcMain.handle("remote:status",()=>({ok:true,active:!!remoteServer,session:remoteSession}));
+
+
+/* PRIMORA Worldwide Remote — outbound connection to the public gateway.
+   The desktop never opens an inbound router port. Device secrets are encrypted
+   with Electron safeStorage (Windows DPAPI) before being written to userData. */
+let worldwideSocket = null;
+let worldwideHeartbeat = null;
+let worldwideReconnectTimer = null;
+let worldwideConfig = null;
+let worldwideActive = false;
+let worldwideGateway = "";
+let worldwidePairing = null;
+let worldwideStarting = false;
+
+function worldwideConfigPath() { return path.join(app.getPath("userData"), "worldwide-remote.json"); }
+async function loadWorldwideConfig() {
+  if (worldwideConfig) return worldwideConfig;
+  try {
+    const saved = JSON.parse(await fs.promises.readFile(worldwideConfigPath(), "utf8"));
+    if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable.");
+    worldwideConfig = { gateway: saved.gateway, deviceId: saved.deviceId, secret: safeStorage.decryptString(Buffer.from(saved.encryptedSecret, "base64")) };
+    return worldwideConfig;
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+async function saveWorldwideConfig(config) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable; PRIMORA will not save the device secret in plaintext.");
+  const encryptedSecret = safeStorage.encryptString(config.secret).toString("base64");
+  await fs.promises.writeFile(worldwideConfigPath(), JSON.stringify({ gateway: config.gateway, deviceId: config.deviceId, encryptedSecret }, null, 2), { mode: 0o600 });
+  worldwideConfig = config;
+}
+function normalizeWorldwideGateway(value) {
+  const parsed = new URL(String(value || ""));
+  if (parsed.protocol !== "https:") throw new Error("Worldwide remote requires a public HTTPS gateway URL.");
+  return parsed.origin;
+}
+function sendWorldwideStatus(payload) {
+  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("remote:worldwide-status", payload);
+}
+function stopWorldwideSocket() {
+  worldwideActive = false;
+  if (worldwideHeartbeat) clearInterval(worldwideHeartbeat);
+  if (worldwideReconnectTimer) clearTimeout(worldwideReconnectTimer);
+  worldwideHeartbeat = null; worldwideReconnectTimer = null;
+  const socket = worldwideSocket; worldwideSocket = null;
+  try { socket?.close(1000, "PRIMORA remote stopped"); } catch (_) {}
+}
+function connectWorldwideSocket(config) {
+  stopWorldwideSocket();
+  const endpoint = config.gateway.replace(/^https:/, "wss:") + "/v1/devices/" + encodeURIComponent(config.deviceId) + "/connect?secret=" + encodeURIComponent(config.secret);
+  let socket;
+  try {
+    if (typeof WebSocket !== "function") throw new Error("This Electron runtime does not provide the WebSocket client required for worldwide remote. Update Electron before enabling this feature.");
+    socket = new WebSocket(endpoint);
+  } catch (error) {
+    sendWorldwideStatus({ type: "error", text: error.message });
+    return;
+  }
+  worldwideSocket = socket;
+  socket.addEventListener("open", () => {
+    worldwideActive = true;
+    sendWorldwideStatus({ type: "connected", text: "Connected securely to the PRIMORA worldwide gateway." });
+    worldwideHeartbeat = setInterval(() => {
+      try { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "heartbeat" })); } catch (_) {}
+    }, 20000);
+  });
+  socket.addEventListener("message", event => {
+    try {
+      const data = JSON.parse(String(event.data || "{}"));
+      if (data.type === "command" && REMOTE_COMMANDS.has(data.command) &&
+          (data.command !== "navigate" || REMOTE_PAGES.has(data.page))) {
+        const message = { command: data.command, page: data.page || undefined };
+        for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("remote:command", message);
+        sendWorldwideStatus({ type: "command", text: "A remote command was received." });
+      }
+    } catch (error) { console.warn("Ignored invalid worldwide remote message:", error.message); }
+  });
+  socket.addEventListener("close", () => {
+    if (worldwideSocket === socket) worldwideSocket = null;
+    worldwideActive = false;
+    if (worldwideHeartbeat) clearInterval(worldwideHeartbeat);
+    worldwideHeartbeat = null;
+    sendWorldwideStatus({ type: "reconnecting", text: "Worldwide connection interrupted. Reconnecting…" });
+    if (worldwideConfig) worldwideReconnectTimer = setTimeout(() => connectWorldwideSocket(worldwideConfig), 5000);
+  });
+  socket.addEventListener("error", () => sendWorldwideStatus({ type: "error", text: "Worldwide gateway connection error." }));
+}
+async function startWorldwideRemote(input = {}) {
+  if (worldwideStarting) throw new Error("Worldwide remote is already starting.");
+  worldwideStarting = true;
+  try {
+    const requestedGateway = normalizeWorldwideGateway(input.gateway || worldwideConfig?.gateway || (await loadWorldwideConfig())?.gateway);
+    let config = await loadWorldwideConfig();
+    if (!config) config = { gateway: requestedGateway, deviceId: crypto.randomUUID(), secret: crypto.randomBytes(32).toString("hex") };
+    config.gateway = requestedGateway;
+    const register = await fetch(config.gateway + "/v1/devices/" + encodeURIComponent(config.deviceId) + "/register", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: config.secret, name: os.hostname().slice(0, 80) })
+    });
+    const registered = await register.json().catch(() => ({}));
+    if (!register.ok || !registered.ok) throw new Error(registered.error || "Could not register this PRIMORA computer with the gateway.");
+    const pairResponse = await fetch(config.gateway + "/v1/devices/" + encodeURIComponent(config.deviceId) + "/pair/create", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret: config.secret })
+    });
+    const pairData = await pairResponse.json().catch(() => ({}));
+    if (!pairResponse.ok || !pairData.ok) throw new Error(pairData.error || "Could not create a phone pairing code.");
+    await saveWorldwideConfig(config);
+    worldwidePairing = { code: pairData.code, expiresAt: Date.now() + (pairData.expiresInSeconds || 300) * 1000 };
+    const address = config.gateway + "/mobile?device=" + encodeURIComponent(config.deviceId) + "&code=" + encodeURIComponent(pairData.code);
+    const qrDataUrl = await QRCode.toDataURL(address, { width: 320, margin: 2, errorCorrectionLevel: "M" });
+    worldwideGateway = config.gateway;
+    connectWorldwideSocket(config);
+    return { ok: true, gateway: config.gateway, deviceId: config.deviceId, deviceName: os.hostname(), code: pairData.code, address, qrDataUrl, expiresInSeconds: pairData.expiresInSeconds || 300 };
+  } finally { worldwideStarting = false; }
+}
+ipcMain.handle("remote:worldwide-start", async (_event, input) => {
+  try { return await startWorldwideRemote(input || {}); }
+  catch (error) { return { ok: false, error: error?.message || "Could not start worldwide remote." }; }
+});
+ipcMain.handle("remote:worldwide-stop", () => {
+  stopWorldwideSocket(); worldwidePairing = null;
+  sendWorldwideStatus({ type: "stopped", text: "Worldwide remote disconnected." });
+  return { ok: true };
+});
+ipcMain.handle("remote:worldwide-status", async () => {
+  const config = await loadWorldwideConfig().catch(() => null);
+  return { ok: true, configured: !!config, active: worldwideActive, gateway: config?.gateway || "", deviceId: config?.deviceId || "", pairing: worldwidePairing };
+});
 
 function createWindow() {
   const win = new BrowserWindow({
