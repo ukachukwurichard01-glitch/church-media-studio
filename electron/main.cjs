@@ -632,7 +632,9 @@ function createWindow() {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  const savedWorldwideConfig = await loadWorldwideConfig().catch(error => { console.warn("PRIMORA worldwide remote could not restore its saved connection:", error.message); return null; });
+  if (savedWorldwideConfig) connectWorldwideSocket(savedWorldwideConfig);
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
