@@ -68,12 +68,14 @@ export class DeviceHub {
     }
     if (url.pathname === "/status" && request.method === "GET") {
       const token = url.searchParams.get("token") || "";
-      const tokenHash = await digest(token);\n      if (!(record.phoneTokens || []).some((p) => p.hash === tokenHash)) return json({ ok: false, error: "This phone is not authorised." }, 403);
+      const tokenHash = await digest(token);
+      if (!(record.phoneTokens || []).some((p) => p.hash === tokenHash)) return json({ ok: false, error: "This phone is not authorised." }, 403);
       return json({ ok: true, name: record.name, online: Date.now() - (record.lastSeen || 0) < 45000, lastSeen: record.lastSeen || null });
     }
     if (url.pathname === "/command" && request.method === "POST") {
       const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || data.token || "";
-      const tokenHash = await digest(token);\n      if (!(record.phoneTokens || []).some((p) => p.hash === tokenHash)) return json({ ok: false, error: "This phone is not authorised." }, 403);
+      const tokenHash = await digest(token);
+      if (!(record.phoneTokens || []).some((p) => p.hash === tokenHash)) return json({ ok: false, error: "This phone is not authorised." }, 403);
       if (!validCommand(data)) return json({ ok: false, error: "Unsupported PRIMORA command." }, 400);
       const sockets = this.state.getWebSockets("computer");
       if (!sockets.length) return json({ ok: false, error: "PRIMORA computer is currently offline." }, 409);
