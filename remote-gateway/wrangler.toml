@@ -1,0 +1,11 @@
+name = "primora-worldwide-remote"
+main = "src/index.js"
+compatibility_date = "2026-12-22"
+
+[[durable_objects.bindings]]
+name = "DEVICE_HUB"
+class_name = "DeviceHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DeviceHub"]

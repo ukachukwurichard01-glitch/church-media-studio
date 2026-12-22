@@ -1,0 +1,32 @@
+name: Verify PRIMORA Worldwide Remote
+
+on:
+  push:
+    branches: [primora-worldwide-remote]
+  pull_request:
+    branches: [primora-plugin-system]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-worldwide-remote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check Electron main process syntax
+        run: node --check electron/main.cjs
+      - name: Check Electron preload syntax
+        run: node --check electron/preload.cjs
+      - name: Check Cloudflare Worker module syntax
+        run: node --input-type=module --check < remote-gateway/src/index.js
+      - name: Build PRIMORA renderer
+        run: npx vite build

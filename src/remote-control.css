@@ -4,3 +4,11 @@
 .remote-qr{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;background:#fff;border-radius:10px;color:#151515;text-align:center;min-height:230px;justify-content:center}.remote-qr img{width:190px;height:190px;object-fit:contain}.remote-qr strong{font-size:11px}.remote-qr small{font-size:10px;color:#555}.remote-qr-empty{background:#171b25;color:#d7b66c;border:1px dashed #61502e}.remote-qr-empty span{font-size:64px}.remote-buttons .primary-btn,.remote-buttons .secondary-btn{margin-top:5px}
 .remote-address{display:grid;gap:7px;padding:14px 16px;background:#0b0e16;border:1px solid #303746;border-radius:8px;margin:14px 0}.remote-address strong{font-size:11px;color:#e5c77f}.remote-address code{font-size:11px;color:#d9e1ed;overflow-wrap:anywhere}.remote-address p,.remote-camera-copy{font-size:11px;color:#929baa;line-height:1.7;margin:0}
 @media(max-width:760px){.remote-hero{grid-template-columns:1fr}.remote-qr{max-width:270px;justify-self:center;width:100%}}
+
+.worldwide-remote-section{margin-top:24px;padding-top:22px;border-top:1px solid #303746}
+.remote-field-label{display:block;font-size:11px;color:#e5c77f;margin:14px 0 7px}
+.remote-gateway-input{width:100%;max-width:620px;background:#0b0e16;border:1px solid #3a4353;border-radius:7px;padding:12px;color:#e9edf4;font:12px inherit;outline:none}
+.remote-gateway-input:focus{border-color:#d8b76e}
+.remote-world-status{margin:12px 0;padding:11px 13px;border:1px solid #303746;border-radius:8px;background:#0b0e16;color:#aeb8c7;font-size:11px}
+.remote-world-status strong{color:#e5c77f}
+.remote-pair-code{font-size:23px!important;letter-spacing:5px;color:#f1d28c!important;font-weight:800}
