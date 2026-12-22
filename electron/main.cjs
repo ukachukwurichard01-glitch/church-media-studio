@@ -491,6 +491,7 @@ let worldwideHeartbeat = null;
 let worldwideReconnectTimer = null;
 let worldwideConfig = null;
 let worldwideActive = false;
+let worldwideWanted = false;
 let worldwideGateway = "";
 let worldwidePairing = null;
 let worldwideStarting = false;
@@ -523,6 +524,7 @@ function sendWorldwideStatus(payload) {
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("remote:worldwide-status", payload);
 }
 function stopWorldwideSocket() {
+  worldwideWanted = false;
   worldwideActive = false;
   if (worldwideHeartbeat) clearInterval(worldwideHeartbeat);
   if (worldwideReconnectTimer) clearTimeout(worldwideReconnectTimer);
@@ -532,6 +534,7 @@ function stopWorldwideSocket() {
 }
 function connectWorldwideSocket(config) {
   stopWorldwideSocket();
+  worldwideWanted = true;
   const endpoint = config.gateway.replace(/^https:/, "wss:") + "/v1/devices/" + encodeURIComponent(config.deviceId) + "/connect?secret=" + encodeURIComponent(config.secret);
   let socket;
   try {
@@ -566,7 +569,7 @@ function connectWorldwideSocket(config) {
     if (worldwideHeartbeat) clearInterval(worldwideHeartbeat);
     worldwideHeartbeat = null;
     sendWorldwideStatus({ type: "reconnecting", text: "Worldwide connection interrupted. Reconnecting…" });
-    if (worldwideConfig) worldwideReconnectTimer = setTimeout(() => connectWorldwideSocket(worldwideConfig), 5000);
+    if (worldwideWanted && worldwideConfig) worldwideReconnectTimer = setTimeout(() => connectWorldwideSocket(worldwideConfig), 5000);
   });
   socket.addEventListener("error", () => sendWorldwideStatus({ type: "error", text: "Worldwide gateway connection error." }));
 }
