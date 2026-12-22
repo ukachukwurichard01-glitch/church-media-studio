@@ -695,7 +695,7 @@ ipcMain.handle("connect:account-link-device", async (_event, input = {}) => {
     const device = await loadWorldwideConfig();
     if (!account || !device) throw new Error("Sign in and register this PRIMORA computer first.");
     const data = await connectAccountFetch(account.gateway, "/v1/accounts/" + encodeURIComponent(account.accountId) + "/devices", {
-      method: "POST", token: account.sessionToken, body: { deviceId: device.deviceId, name: input.name || os.hostname() }
+      method: "POST", token: account.sessionToken, body: { deviceId: device.deviceId, name: input.name || os.hostname(), deviceSecret: device.secret }
     });
     return { ok: true, devices: data.devices || [] };
   } catch (error) { return { ok: false, error: error?.message || "Could not link this computer to your account." }; }
