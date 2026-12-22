@@ -1,0 +1,90 @@
+name: PRIMORA Windows Connect Package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  windows-package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out PRIMORA Connect development branch
+        uses: actions/checkout@v4
+        with:
+          ref: primora-connect-account-discovery
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Generate refreshed Windows icon
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check pillow cairosvg
+          @'
+          import cairosvg
+          from PIL import Image
+          cairosvg.svg2png(url="build/primora-icon.svg", write_to="build/primora-icon.png", output_width=1024, output_height=1024)
+          image = Image.open("build/primora-icon.png").convert("RGBA")
+          image.save("build/icon.ico", format="ICO", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
+          '@ | python -
+
+      - name: Build renderer
+        run: npm run build
+
+      - name: Exclude unavailable native NDI SDK binaries from this test package
+        shell: pwsh
+        run: |
+          node -e "const fs=require('fs');const p=require('./package.json');p.build.win.extraResources=[];fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+
+      - name: Package Windows installer
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Prepare installer and source ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundle = Join-Path $PWD "bundle"
+          $source = Join-Path $PWD "source-package"
+          New-Item -ItemType Directory -Force -Path $bundle, $source | Out-Null
+          $installer = Get-ChildItem "release" -Filter "*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Windows installer was not produced." }
+          Copy-Item $installer.FullName (Join-Path $bundle $installer.Name)
+          $exclude = @(".git","node_modules","dist","release","bundle","source-package")
+          Get-ChildItem -Force | Where-Object { $exclude -notcontains $_.Name } | ForEach-Object {
+            Copy-Item $_.FullName $source -Recurse -Force
+          }
+          Compress-Archive -Path (Join-Path $source "*") -DestinationPath (Join-Path $bundle "PRIMORA-1.6.0-Connect-Source.zip") -CompressionLevel Optimal
+          @'
+          PRIMORA 1.6.0 - Connect development build
+          ------------------------------------------
+          Contents:
+          - Windows installer (.exe)
+          - PRIMORA source archive (.zip)
+
+          Development/test build from primora-connect-account-discovery.
+          The Cloudflare worldwide gateway is not deployed by this package.
+          The Android companion is not included.
+          NDI native sender binaries are not bundled because the NDI 6 SDK is not available to this runner.
+          Do not use worldwide account control until deployment, hardening and end-to-end tests are complete.
+          '@ | Set-Content -Encoding UTF8 (Join-Path $bundle "BUILD-LIMITATIONS.txt")
+          Compress-Archive -Path (Join-Path $bundle "*") -DestinationPath (Join-Path $PWD "PRIMORA-1.6.0-Connect-Windows.zip") -CompressionLevel Optimal
+
+      - name: Upload Windows build ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRIMORA-1.6.0-Connect-Windows
+          path: PRIMORA-1.6.0-Connect-Windows.zip
+          if-no-files-found: error
+          retention-days: 14
