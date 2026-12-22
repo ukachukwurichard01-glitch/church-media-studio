@@ -6,6 +6,14 @@ compatibility_date = "2026-12-22"
 name = "DEVICE_HUB"
 class_name = "DeviceHub"
 
+[[durable_objects.bindings]]
+name = "ACCOUNT_HUB"
+class_name = "AccountHub"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["DeviceHub"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AccountHub"]
