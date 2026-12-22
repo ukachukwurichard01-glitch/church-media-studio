@@ -34,13 +34,13 @@ It does **not** yet provide:
 - A production phone/device revocation and account recovery flow.
 - A deployed gateway, production security review, or cross-country end-to-end test.
 
-The existing mobile page keeps its bearer token only in JavaScript memory; a reload loses the session. Persisting a long-lived bearer token in browser localStorage without a deliberate threat model and revocation flow is not an acceptable shortcut.
+The mobile browser page now supports recovery-key sign-in, account-scoped device listing and allowlisted account-authenticated remote commands. Its session token is held in JavaScript memory only; a reload requires signing in again. The page is a browser prototype, not a native Android app.
 
 ## Recommended free-first architecture
 
 ### 1. Identity and account ownership
 
-Implement account identity before automatic discovery. Prefer platform passkeys (WebAuthn) on a stable HTTPS PRIMORA Connect origin, with a high-entropy recovery key shown once and stored by the user. The server stores public credential material and account metadata, never a password or private passkey.
+Implement account identity before automatic discovery. For the first free-first account implementation, use a cryptographically random 256-bit Recovery Key shown once, paired with a non-secret Account ID. The server stores only a hash of the recovery key. Protect the key and session token with Electron `safeStorage` on Windows and Android Keystore in a future native client. Passkeys can be added later as an optional sign-in method.
 
 The account service must support:
 - Register and authenticate challenges with short expiry and one-time use.
@@ -86,8 +86,8 @@ The Cloudflare Worker/Durable Object free tier may be suitable for a small pilot
 
 ## Implementation sequence
 
-1. **Identity foundation:** choose and implement account/passkey and recovery flows on the deployed HTTPS origin.
-2. **Account device registry:** migrate device records from device-only Durable Objects to account-scoped ownership; add authenticated list, rename, remove and revoke operations.
+1. **Identity foundation:** implement recovery-key account creation and sign-in on the deployed HTTPS origin. (Backend and early Windows/mobile-browser flows now exist on the development branch.)
+2. **Account device registry:** connect the authenticated account directory to the existing device Durable Objects; authenticated list, device removal and account-command relay now have a prototype implementation. Automatic Windows enrollment and richer revocation controls remain.
 3. **Windows automatic enrollment:** remove the manual gateway URL from normal UI; load the fixed, versioned PRIMORA Connect service endpoint from application configuration. Keep a developer override only for local testing.
 4. **Android companion:** native Android app with account sign-in, saved session in Android secure storage, device list, connection status and remote controls.
 5. **Transport hardening:** retain WebSocket command relay for control messages; add WebRTC only for future use cases that need a peer data/media channel.
