@@ -1,0 +1,114 @@
+const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "GET,POST,OPTIONS" } });
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+const randomHex = (length = 32) => { const b = new Uint8Array(length); crypto.getRandomValues(b); return hex(b); };
+const digest = async (value) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+const validId = (id) => typeof id === "string" && /^[a-f0-9-]{20,64}$/i.test(id);
+const validCommand = (body) => {
+  const commands = new Set(["show-welcome", "blackout", "restore", "next-verse", "previous-verse", "next-section", "previous-section", "navigate"]);
+  const pages = new Set(["Dashboard", "Bible", "Hymns", "Songs", "Presentations", "Countdown", "NDI & OBS", "Live Composition", "Service Planner"]);
+  return body && commands.has(body.command) && (body.command !== "navigate" || pages.has(body.page));
+};
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "GET,POST,OPTIONS" } });
+    const url = new URL(request.url);
+    if (url.pathname === "/" || url.pathname === "/mobile") return new Response(MOBILE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+    const match = url.pathname.match(/^\/v1\/devices\/([^/]+)(?:\/(.*))?$/);
+    if (!match || !validId(match[1])) return json({ ok: false, error: "Unknown PRIMORA endpoint." }, 404);
+    const id = match[1].toLowerCase();
+    const stub = env.DEVICE_HUB.get(env.DEVICE_HUB.idFromName(id));
+    const forwarded = new Request(new URL("/" + (match[2] || ""), "https://device-hub.internal"), request);
+    return stub.fetch(forwarded);
+  }
+};
+
+export class DeviceHub {
+  constructor(state) { this.state = state; this.sockets = new Set(); }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const data = request.method === "POST" ? await request.json().catch(() => ({})) : {};
+    const record = await this.state.storage.get("device") || null;
+    if (url.pathname === "/register" && request.method === "POST") {
+      if (record && record.secretHash !== await digest(data.secret || "")) return json({ ok: false, error: "Device authentication failed." }, 401);
+      if (!record && (typeof data.secret !== "string" || data.secret.length < 40 || typeof data.name !== "string")) return json({ ok: false, error: "A strong device secret and computer name are required." }, 400);
+      const next = record || { secretHash: await digest(data.secret), name: data.name.slice(0, 80), createdAt: Date.now(), phoneTokens: [] };
+      next.name = data.name.slice(0, 80);
+      next.lastSeen = Date.now();
+      await this.state.storage.put("device", next);
+      return json({ ok: true, deviceId: this.state.id.toString(), name: next.name });
+    }
+    if (!record) return json({ ok: false, error: "This PRIMORA computer has not registered yet." }, 404);
+    if (url.pathname === "/connect" && request.headers.get("upgrade") === "websocket") {
+      const secret = url.searchParams.get("secret") || "";
+      if (await digest(secret) !== record.secretHash) return json({ ok: false, error: "Device authentication failed." }, 401);
+      const pair = new WebSocketPair();
+      const client = pair[0], server = pair[1];
+      this.state.acceptWebSocket(server, ["computer"]);
+      server.send(JSON.stringify({ type: "connected", at: Date.now() }));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (url.pathname === "/pair/create" && request.method === "POST") {
+      if (await digest(data.secret || "") !== record.secretHash) return json({ ok: false, error: "Device authentication failed." }, 401);
+      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+      await this.state.storage.put("pair:" + await digest(code), { expires: Date.now() + 5 * 60 * 1000 });
+      return json({ ok: true, code, expiresInSeconds: 300, deviceName: record.name });
+    }
+    if (url.pathname === "/pair/claim" && request.method === "POST") {
+      const key = "pair:" + await digest(data.code || "");
+      const pair = await this.state.storage.get(key);
+      if (!pair || pair.expires < Date.now()) { await this.state.storage.delete(key); return json({ ok: false, error: "Pairing code is invalid or expired." }, 403); }
+      await this.state.storage.delete(key);
+      const token = randomHex(32);
+      const phones = record.phoneTokens || [];
+      phones.push({ hash: await digest(token), name: String(data.phoneName || "Android phone").slice(0, 80), createdAt: Date.now() });
+      record.phoneTokens = phones.slice(-20);
+      await this.state.storage.put("device", record);
+      return json({ ok: true, token, deviceName: record.name });
+    }
+    if (url.pathname === "/status" && request.method === "GET") {
+      const token = url.searchParams.get("token") || "";
+      if (!(record.phoneTokens || []).some((p) => p.hash === await digest(token))) return json({ ok: false, error: "This phone is not authorised." }, 403);
+      return json({ ok: true, name: record.name, online: Date.now() - (record.lastSeen || 0) < 45000, lastSeen: record.lastSeen || null });
+    }
+    if (url.pathname === "/command" && request.method === "POST") {
+      const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || data.token || "";
+      if (!(record.phoneTokens || []).some((p) => p.hash === await digest(token))) return json({ ok: false, error: "This phone is not authorised." }, 403);
+      if (!validCommand(data)) return json({ ok: false, error: "Unsupported PRIMORA command." }, 400);
+      const sockets = this.state.getWebSockets("computer");
+      if (!sockets.length) return json({ ok: false, error: "PRIMORA computer is currently offline." }, 409);
+      for (const socket of sockets) socket.send(JSON.stringify({ type: "command", command: data.command, page: data.page || null, sentAt: Date.now() }));
+      return json({ ok: true, message: "Command delivered to PRIMORA." });
+    }
+    if (url.pathname === "/discover" && request.method === "GET") {
+      return json({ ok: true, name: record.name, online: Date.now() - (record.lastSeen || 0) < 45000 });
+    }
+    return json({ ok: false, error: "Unknown device endpoint." }, 404);
+  }
+  async webSocketMessage(_socket, message) {
+    let data; try { data = JSON.parse(message); } catch { return; }
+    if (data.type === "heartbeat") {
+      const record = await this.state.storage.get("device");
+      if (record) { record.lastSeen = Date.now(); await this.state.storage.put("device", record); }
+    }
+  }
+  async webSocketClose() {}
+  async webSocketError() {}
+}
+
+const MOBILE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131b"><title>PRIMORA Connect</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0c1018;color:#f4f2ed;font:16px system-ui;padding:22px;max-width:620px;margin:auto}header{text-align:center;padding:22px 0}header small{color:#d6b66e;letter-spacing:2px}h1{margin:8px 0;font-size:28px}p{color:#aab3c1;line-height:1.5}.panel{background:#171d28;border:1px solid #30394a;border-radius:16px;padding:18px;margin:14px 0}label{display:block;font-size:13px;color:#d6b66e;margin:12px 0 7px}input{width:100%;padding:14px;border-radius:10px;border:1px solid #465168;background:#0d121b;color:white;font-size:16px}button{width:100%;padding:14px;border:0;border-radius:10px;background:#d6b66e;color:#19160e;font-weight:750;font-size:15px;margin-top:10px}button.secondary{background:#283448;color:#f3f5f8}#reader{width:100%;overflow:hidden;border-radius:12px;margin-top:10px}#status{white-space:pre-wrap;font-size:13px;color:#b9c3d2;margin-top:12px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}.controls button{background:#283448;color:#fff}.hidden{display:none}.hint{font-size:12px;color:#818c9c}a{color:#e5c978}</style></head><body><header><small>PRIMORA · WORLDWIDE CONNECT</small><h1>Connect to your computer</h1><p>Scan the PRIMORA Windows QR code or enter its unique device address/code. Both devices need internet access.</p></header>
+<section class="panel"><h2>Scan QR code</h2><p class="hint">Allow camera access when prompted. HTTPS is required for camera scanning.</p><button id="scan">Open camera scanner</button><div id="reader"></div></section>
+<section class="panel"><h2>Find a registered computer</h2><label for="device">PRIMORA device ID / address</label><input id="device" placeholder="Enter the computer's unique ID"><label for="pair">Six-digit pairing code</label><input id="pair" inputmode="numeric" maxlength="6" placeholder="Shown on PRIMORA Windows"><button id="connect">Find and pair computer</button><div id="status" role="status"></div></section>
+<section class="panel hidden" id="remote"><h2 id="computer">Connected computer</h2><p>Remote controls</p><div class="controls"><button data-cmd="show-welcome">Show welcome</button><button data-cmd="blackout">Blackout</button><button data-cmd="restore">Restore output</button><button data-cmd="previous-verse">Previous verse</button><button data-cmd="next-verse">Next verse</button><button data-cmd="previous-section">Previous song section</button><button data-cmd="next-section">Next song section</button><button data-page="Bible">Open Bible</button><button data-page="Hymns">Open Hymns</button><button data-page="Songs">Open Songs</button><button data-page="Presentations">Presentations</button></div><button class="secondary" id="disconnect">Disconnect this phone</button></section>
+<script>
+let deviceId="",token="",gateway=location.origin;
+const $=id=>document.getElementById(id),status=m=>$("status").textContent=m;
+async function api(path,body){const r=await fetch(gateway+"/v1/devices/"+encodeURIComponent(deviceId)+path,{method:body?"POST":"GET",headers:{"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Connection failed");return d;}
+async function pair(){deviceId=$("device").value.trim().toLowerCase();const code=$("pair").value.trim();if(!/^[a-f0-9-]{20,64}$/.test(deviceId))throw Error("Enter the complete PRIMORA device ID.");if(!/^\d{6}$/.test(code))throw Error("Enter the six-digit code shown on the computer.");status("Finding computer…");const found=await api("/discover");status("Found "+found.name+". Approving this phone…");const paired=await api("/pair/claim",{code,phoneName:navigator.userAgent.slice(0,70)});token=paired.token;$("computer").textContent=paired.deviceName;$("remote").classList.remove("hidden");status("Connected to "+paired.deviceName+".");}
+$("connect").onclick=()=>pair().catch(e=>status(e.message));
+document.querySelectorAll("[data-cmd],[data-page]").forEach(b=>b.onclick=async()=>{try{await api("/command",{command:b.dataset.cmd||"navigate",page:b.dataset.page||undefined});status("Command sent.");}catch(e){status(e.message);}});
+$("disconnect").onclick=()=>{token="";$("remote").classList.add("hidden");status("Phone disconnected. Re-pair to reconnect.");};
+$("scan").onclick=async()=>{try{if(!("BarcodeDetector" in window))throw Error("QR scanning is unavailable in this browser. Use your phone camera or enter the device ID manually.");const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});const video=document.createElement("video");video.srcObject=stream;video.setAttribute("playsinline","");await video.play();$("reader").replaceChildren(video);const detector=new BarcodeDetector({formats:["qr_code"]});const scan=async()=>{const codes=await detector.detect(video);if(codes.length){const u=new URL(codes[0].rawValue);$("device").value=u.searchParams.get("device")||u.pathname.split("/").filter(Boolean).pop()||"";$("pair").value=u.searchParams.get("code")||"";stream.getTracks().forEach(t=>t.stop());status("QR scanned. Tap Find and pair computer.");return;}requestAnimationFrame(scan);};scan();}catch(e){status(e.message);}};
+const params=new URLSearchParams(location.search);if(params.get("device"))$("device").value=params.get("device");if(params.get("code"))$("pair").value=params.get("code");
+</script></body></html>`;
